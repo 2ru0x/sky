@@ -24,3 +24,7 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 - T2 CI success (47657651238).
 - Added optional independent joint nodes, multiple mesh attachment, ordered local rotation/translation, nested transforms and strict reference validation. Legacy path retained. Viewer reports joint count and uses rest-pose extent for rigged submissions. No asset, texture, material or sporting rule changes.
 - Eight regression cases: shared nodes, nested composition, rest geometry/material, operation order, malformed rig rejection, nonmutation and referee independence. CI pending at authoring. Browser visual inspection and physical constraint solving not performed; rig is cosmetic only.
+
+## SKY-003 / T3.1 — user clarification / optional fleet
+- T3 CI passed (47657977460). Made support craft optional; exactly one flagship remains required and shared budget unchanged. Render ceilings explicitly separate from competition, no geometry score or silent simplification. Documented monumental flagship design intent and noncombat policy boundary. No geometry/texture changes.
+- Four regression cases: solo match, mandatory unique flagship, solo determinism, increased mesh detail does not alter ledger or verdict. CI pending at authoring. No physical size model, combat policies, or responsiveness simulation added; T4 still pending.

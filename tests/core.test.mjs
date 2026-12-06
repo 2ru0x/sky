@@ -58,6 +58,11 @@ export function checks(a,b){
  check("rig rejects ambiguous attachment and invalid motion",()=>{const v=JSON.parse(JSON.stringify(rig));v.parts[0].binding={channel:"door",axis:[1,0,0],range:[0,1]};const w=JSON.parse(JSON.stringify(rig));w.rig.joints[0].motions[0].channel="unknown";return rejects(()=>validateVisual(v))&&rejects(()=>validateVisual(w));});
  check("rig evaluation nonmutating and repeatable",()=>{const old=JSON.stringify(rig);return eq(poseVisual(rig,{decorative:.5}),poseVisual(rig,{decorative:.5}))&&JSON.stringify(rig)===old;});
  check("rig integration with nation and referee",()=>{const n=JSON.parse(JSON.stringify(a));n.hulls[0].visual=rig;return eq(validateNation(n),validateNation(a))&&eq(simulate([n,b]),simulate([a,b]));});
+
+ check("solo flagship accepted and match runs",()=>{const n={...a,hulls:a.hulls.filter(h=>h.role==="flagship")};const used=validateNation(n),m=simulate([n,b]);return used.hulls===1&&m.verdict.t>0&&m.frames.every(f=>f.teams[0].hulls.length===1);});
+ check("exactly one flagship remains mandatory",()=>{const f=a.hulls.find(h=>h.role==="flagship"),s=a.hulls.find(h=>h.role==="support");return rejects(()=>validateNation({...a,hulls:[]}))&&rejects(()=>validateNation({...a,hulls:[s]}))&&rejects(()=>validateNation({...a,hulls:[f,{...f,id:"second-flagship"}]}));});
+ check("solo symmetric league remains deterministic",()=>{const n={...a,hulls:a.hulls.filter(h=>h.role==="flagship")},m={...n,id:"mirror"};return simulate([n,m]).verdict.winner===null&&eq(simulate([n,m]),simulate([n,m]));});
+ check("decorative mesh detail never spends competitive resources",()=>{const n=JSON.parse(JSON.stringify(a));const v=n.hulls[0].visual;const p=v.parts[0],offset=p.vertices.length;p.vertices.push(...p.vertices.slice(0,3).map(q=>[...q]));p.triangles.push([offset,offset+1,offset+2]);return validateVisual(v).vertices>validateVisual(a.hulls[0].visual).vertices&&eq(validateNation(n),validateNation(a))&&eq(simulate([n,b]),simulate([a,b]));});
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');
