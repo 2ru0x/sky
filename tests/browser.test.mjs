@@ -105,4 +105,16 @@ try{
   }
   assert.deepEqual(errors,[]);await page.close();console.log(name+' Chromium smoke passed');
  }
+ // SKY-BAT 3D spectator: loads the embedded fleets, runs the match, renders a mid-battle frame with no page errors.
+ {
+  const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(resolve(root,'dist/battle.html')).href);
+  await page.waitForFunction(()=>window.__battleReady===true,null,{timeout:180000});
+  const info=await page.evaluate(()=>{document.getElementById('play').click();window.__setTime(95);const m=window.__match;return {frames:m.frames.length,shots:m.shots.length,verdict:m.verdict};});
+  assert.ok(info.frames>60&&info.shots>0&&info.verdict);
+  await page.waitForTimeout(1500);
+  const shot=await page.screenshot();assert.ok(shot.length>20000);
+  await mkdir(resolve(root,'dist/battle-audit'),{recursive:true});await writeFile(resolve(root,'dist/battle-audit/battle3d-mobile.png'),shot);
+  assert.deepEqual(errors,[]);await page.close();console.log('3D battle spectator smoke passed');
+ }
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

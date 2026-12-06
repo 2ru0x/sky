@@ -1,0 +1,154 @@
+{
+ "id": "fronsen",
+ "name": "프론센 공국",
+ "motto": "바람은 경계를 모른다",
+ "preference": "swift",
+ "history": "북방 고원의 바람길을 지키는 공국. 공군 설계국은 '맞지 않는 것이 곧 장갑'이라는 원칙으로 날개 자체를 선체로 삼은 얇은 전익함을 만들었다. 기함 질풍은 적 주포가 닿지 않는 거리에서 쌍열 주포로 먼저 때리고, 날개 위아래에 흩어 놓은 포좌가 다가오는 것을 막는다. 장갑을 두른 요격기 칼새는 기함 곁을 떠나지 않는다.",
+ "flagship": {
+  "glb": "flagship.glb",
+  "hull": {
+   "id": "f-gale",
+   "name": "전익함 질풍",
+   "role": "flagship",
+   "parts": [
+    "hull",
+    "drive",
+    "brace",
+    "brace"
+   ],
+   "supplies": 0,
+   "scale": 1,
+   "doctrine": "evade"
+  },
+  "weapons": [
+   {
+    "node": "Gun_df",
+    "id": "main-battery",
+    "class": "battery",
+    "rounds": 40
+   },
+   {
+    "node": "Gun_tl",
+    "id": "stinger-port",
+    "class": "cannon",
+    "rounds": 60
+   },
+   {
+    "node": "Gun_tr",
+    "id": "stinger-stbd",
+    "class": "cannon",
+    "rounds": 60
+   },
+   {
+    "node": "Gun_vc",
+    "id": "keel-cannon",
+    "class": "cannon",
+    "rounds": 60
+   },
+   {
+    "node": "Gun_vwl",
+    "id": "belly-port",
+    "class": "cannon",
+    "rounds": 60
+   },
+   {
+    "node": "Gun_vwr",
+    "id": "belly-stbd",
+    "class": "gun",
+    "rounds": 400
+   },
+   {
+    "node": "Gun_dwl",
+    "id": "dorsal-port",
+    "class": "gun",
+    "rounds": 400
+   },
+   {
+    "node": "Gun_dwr",
+    "id": "dorsal-stbd",
+    "class": "gun",
+    "rounds": 400
+   },
+   {
+    "node": "Gun_da",
+    "id": "dorsal-aft",
+    "class": "gun",
+    "rounds": 400
+   }
+  ],
+  "materials": {
+   "paint_hi": "trim",
+   "paint_lo": "dark",
+   "paint_mid": "dark",
+   "steel": "dark",
+   "corrugated": "trim",
+   "glass": "glass",
+   "canvas": "fabric",
+   "soot": "dark"
+  }
+ },
+ "escorts": [
+  {
+   "glb": "escort.glb",
+   "hull": {
+    "id": "f-swift",
+    "name": "요격기 칼새",
+    "role": "support",
+    "parts": [
+     "hull",
+     "drive",
+     "brace"
+    ],
+    "supplies": 0,
+    "scale": 1,
+    "doctrine": "screen"
+   },
+   "weapons": [
+    {
+     "node": "Gun_L",
+     "id": "gun-port",
+     "class": "gun",
+     "rounds": 400,
+     "fixed": true,
+     "arc": {
+      "yaw": [
+       -4,
+       4
+      ],
+      "pitch": [
+       -4,
+       4
+      ]
+     }
+    },
+    {
+     "node": "Gun_R",
+     "id": "gun-stbd",
+     "class": "gun",
+     "rounds": 400,
+     "fixed": true,
+     "arc": {
+      "yaw": [
+       -4,
+       4
+      ],
+      "pitch": [
+       -4,
+       4
+      ]
+     }
+    }
+   ],
+   "materials": {
+    "paint_hi": "trim",
+    "paint_lo": "dark",
+    "paint_mid": "dark",
+    "steel": "dark",
+    "corrugated": "trim",
+    "glass": "glass",
+    "canvas": "fabric",
+    "soot": "dark"
+   }
+  }
+ ]
+}

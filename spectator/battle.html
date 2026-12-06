@@ -1,0 +1,21 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IRON SKY — 교전 관전</title><style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#11191f;color:#e8e5dc;font:14px/1.55 system-ui}
+header{padding:14px 20px;border-bottom:1px solid #ffffff20;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}h1{margin:0;font-size:20px;letter-spacing:.12em}small{color:#a9b9bd}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:16px 20px}
+#view{display:block;width:100%;aspect-ratio:16/9;border:1px solid #ffffff20;border-radius:8px;cursor:grab;touch-action:none;background:#20303a}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}button,select,input{font:inherit;color:inherit}button,select,input[type=number]{background:#273b46;border:1px solid #ffffff24;border-radius:6px;padding:6px 10px;min-height:36px}
+input[type=range]{flex:1;min-width:120px}aside section{background:#18242b;border:1px solid #ffffff18;border-radius:8px;padding:12px;margin-bottom:12px}h2{font-size:14px;margin:0 0 8px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:3px 4px;text-align:right}td:first-child,th:first-child{text-align:left}#log{max-height:260px;overflow:auto;font-size:12px;white-space:pre-wrap}
+#verdict{font-weight:600}.bar{height:6px;background:#ffffff18;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+</style>
+<header><h1>IRON SKY · 교전</h1><small>가상 리그 공통 교전 엔진 SKY-BAT · 60분 · 결정론적 재생</small><small id="status">시뮬레이션 준비 중…</small></header>
+<main><div>
+<canvas id="view"></canvas>
+<div class="controls"><button id="play">재생</button><select id="rate"><option value="1">1×</option><option value="5">5×</option><option value="20" selected>20×</option><option value="60">60×</option></select>
+<input id="time" type="range" min="0" max="3600" step="0.1" value="0"><small id="clock">00:00</small></div>
+<div class="controls"><label>카메라 <select id="follow"><option value="fit">전장 전체</option></select></label><label>시드 <input id="seed" type="number" value="1729" min="0" max="4294967295" style="width:120px"></label><button id="rerun">다시 시뮬레이션</button><label><input type="checkbox" id="swap"> 진영 교대</label><label><input type="checkbox" id="fx" checked> 이펙트</label><small>드래그 회전 · 휠 확대</small></div>
+</div>
+<aside><section><h2>판정</h2><div id="verdict">—</div></section><section><h2>함대</h2><div id="fleet"></div></section><section><h2>통계</h2><table id="stats"></table></section><section><h2>교전 기록</h2><div id="log"></div></section></aside>
+</main>
+<script type="module" src="./battle.mjs"></script>

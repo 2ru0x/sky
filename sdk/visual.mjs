@@ -31,7 +31,7 @@ export function signals(state){return {flap:state.docked||state.phase==="termina
 function poseLegacy(visual,state){const transforms=new Map(),channels=signals(state);return visual.parts.map(p=>{const b=p.binding,angle=b?b.range[0]+(b.range[1]-b.range[0])*channels[b.channel]:0,parent=p.parent===null?v=>v:transforms.get(p.parent);const transform=v=>{const q=b?rotate(v,b.axis,angle):v;return parent(q.map((x,i)=>x+p.pivot[i]));};transforms.set(p.id,transform);return {...p,vertices:p.vertices.map(transform)};});}
 
 // Cosmetic scene-graph rig. Independent transform nodes; no flight or weapon control.
-const RIG_CHANNELS=["flap","door","decorative"];
+const RIG_CHANNELS=["flap","door","decorative","aim"];
 export function validateRig(rig){
  keys(rig,["joints"]);
  if(!Array.isArray(rig.joints)||rig.joints.length>256)throw Error("invalid rig");
@@ -54,7 +54,8 @@ export function poseVisual(visual,state){
  const add=(a,b)=>a.map((x,i)=>x+b[i]);
  for(const j of visual.rig.joints){
   const parent=j.parent===null?identity:joints.get(j.parent);
-  const motions=j.motions.map(m=>({type:m.type,axis:m.axis,value:m.range[0]+(m.range[1]-m.range[0])*channels[m.channel]}));
+  // aim: absolute degrees supplied by the host (turret yaw/pitch), clamped to the authored range; rest = 0 within range.
+  const motions=j.motions.map(m=>({type:m.type,axis:m.axis,value:m.channel==="aim"?clamp(state.aim?.[j.id]??0,Math.min(...m.range),Math.max(...m.range)):m.range[0]+(m.range[1]-m.range[0])*channels[m.channel]}));
   const transform=v=>{
    let q=v;
    for(const m of motions)q=m.type==="rotate"?rotate(q,m.axis,m.value):add(q,m.axis.map(x=>x*m.value));

@@ -8,7 +8,7 @@ const archive=join(root,'dist/sdk/iron-sky-exhibition-sdk-2.0.0.tgz');
 const dir=await mkdtemp(join(tmpdir(),'sky-package-test-'));
 try{
  const entries=execFileSync('tar',['-tzf',archive],{encoding:'utf8'}).trim().split('\n').sort();
- const expected=['AGENTS.md','constitution/RULES.md','engine/catalog.mjs','engine/exhibition.mjs','engine/policy.mjs','package.json','sdk/README.md','sdk/check.mjs','sdk/template.json','sdk/validate.mjs','sdk/visual.mjs'].map(p=>'package/'+p).sort();
+ const expected=['AGENTS.md','constitution/RULES.md','engine/arms.mjs','engine/catalog.mjs','engine/exhibition.mjs','engine/policy.mjs','package.json','sdk/README.md','sdk/check.mjs','sdk/template.json','sdk/validate.mjs','sdk/visual.mjs'].map(p=>'package/'+p).sort();
  assert.deepEqual(entries,expected);
  execFileSync('tar',['-xzf',archive,'-C',dir]);
  const pkg=join(dir,'package'),sample=join(pkg,'sdk/template.json');

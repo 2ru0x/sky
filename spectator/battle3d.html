@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>IRON SKY · 교전</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0d1114;color:#e4eaec;font:13px/1.35 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:max(10px,env(safe-area-inset-top)) 14px 0;pointer-events:none}
+.team{min-width:0;width:min(330px,42vw);background:linear-gradient(#0b0f12cc,#0b0f1299);border:1px solid #ffffff14;border-radius:10px;padding:8px 10px;backdrop-filter:blur(6px)}
+.team.right{text-align:right}.team h2{margin:0 0 4px;font-size:13px;letter-spacing:.06em;font-weight:650}.team small{color:#a8b6bc}
+.bar{height:6px;background:#ffffff14;border-radius:3px;overflow:hidden;margin:3px 0}.bar i{display:block;height:100%;border-radius:3px;transition:width .2s}
+.right .bar i{margin-left:auto}.esc{display:flex;gap:4px;margin-top:3px}.right .esc{justify-content:flex-end}.esc .bar{flex:0 0 46px;height:4px}
+.center{text-align:center;padding-top:2px;flex:1;min-width:0}.clock{font:600 20px/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;text-shadow:0 1px 4px #000}
+.verdict{margin-top:4px;font-size:12px;color:#ffd9a0;text-shadow:0 1px 4px #000;min-height:16px}
+.feed{position:fixed;left:14px;bottom:118px;width:min(360px,70vw);display:flex;flex-direction:column;gap:3px;pointer-events:none}
+.feed div{background:#0b0f12b0;border-left:3px solid #fff4;padding:3px 8px;border-radius:4px;font-size:12px;animation:fade 9s forwards}
+@keyframes fade{0%{opacity:0;transform:translateX(-6px)}6%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+.label{position:fixed;transform:translate(-50%,-100%);pointer-events:none;font-size:11px;font-weight:600;text-shadow:0 1px 3px #000,0 0 2px #000;white-space:nowrap;text-align:center}
+.label .bar{width:54px;height:3px;margin:2px auto 0}
+.label.ghost{opacity:.55}.label em{font-style:normal;font-weight:400;color:#c9d3d6}
+.bottom{position:fixed;left:0;right:0;bottom:0;padding:8px 12px max(10px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#070a0ccc 35%);display:flex;flex-direction:column;gap:7px}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+button,select,input[type=number]{background:#1b2328e6;color:#e2e9eb;border:1px solid #ffffff22;border-radius:8px;padding:7px 10px;font:inherit}
+button.on{background:#e6eef0;color:#131a1e}
+input[type=range]{flex:1;min-width:120px;accent-color:#d8e4e8}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0d1114;z-index:9;font-size:14px;color:#b9c6cb;letter-spacing:.05em}
+.hint{color:#8d9ca2;font-size:11px}
+@media (max-width:640px){.top{flex-wrap:wrap;padding-left:8px;padding-right:8px}.center{order:-1;flex-basis:100%}.team{width:calc(50% - 5px);padding:6px 8px}.team h2{font-size:12px}.clock{font-size:16px}.feed{bottom:132px}button,select{padding:6px 8px}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="top">
+  <div class="team" id="t0"></div>
+  <div class="center"><div class="clock" id="clock">00:00</div><div class="verdict" id="verdict"></div></div>
+  <div class="team right" id="t1"></div>
+</div>
+<div class="feed" id="feed"></div>
+<div id="labels"></div>
+<div class="bottom">
+  <div class="row"><button id="play">⏸</button><select id="speed"><option value="1">1×</option><option value="4">4×</option><option value="8" selected>8×</option><option value="16">16×</option><option value="32">32×</option></select><input id="time" type="range" min="0" max="3600" step="0.1" value="0"><button id="next" title="다음 사건">⏭ 사건</button></div>
+  <div class="row"><select id="cam"><option value="director">감독 카메라</option><option value="chase">추적</option><option value="orbit">자유 궤도</option><option value="tactical">전술 조감</option></select><select id="focus"></select><span class="hint">시드</span><input id="seed" type="number" value="1729" min="0" max="4294967295" style="width:96px"><label class="hint"><input type="checkbox" id="swap"> 진영 교대</label><button id="rerun">다시 시뮬레이션</button><a class="hint" href="battle-lite.html" style="color:#9fb0b6">2D 판정 화면</a></div>
+</div>
+<div id="loading">교전 시뮬레이션 중…</div>
+<script type="module" src="./battle3d.mjs"></script>
+</body>
+</html>

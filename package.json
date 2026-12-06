@@ -4,7 +4,11 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node tests/core.test.mjs",
+    "test": "node tests/core.test.mjs && node tests/battle.test.mjs && node tests/stability.test.mjs",
+    "battle": "node scripts/battle.mjs",
+    "sweep": "node scripts/sweep.mjs",
+    "fuzz": "node scripts/fuzz.mjs",
+    "glb2nation": "node scripts/glb2nation.mjs",
     "build": "node scripts/build.mjs",
     "sdk:check": "node sdk/check.mjs",
     "sdk:pack": "node scripts/package-sdk.mjs",
