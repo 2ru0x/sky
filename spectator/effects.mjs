@@ -45,6 +45,13 @@ function fireball(ctx, q, r, heat) {   // heat 1 -> 0 over the fireball's life
   g.addColorStop(0.35, `rgba(255,${Math.round(120 + 60 * heat)},40,${0.8 * heat})`);
   g.addColorStop(0.7, `rgba(170,45,20,${0.45 * heat})`); g.addColorStop(1, 'rgba(60,20,10,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.fill();
+  // Offset warm lobes provide a painterly, nonuniform silhouette.
+  for (let j = 0; j < 4; j++) {
+    const a = j * 2.39996 + heat * 2;
+    const c = [q[0] + Math.cos(a) * r * .36, q[1] + Math.sin(a) * r * .28];
+    puff(ctx, c, r * (.35 + .05 * j), "255,138,42", heat * .27);
+  }
+  puff(ctx, [q[0], q[1] - r * .08], r * .28, "255,231,164", heat * .52);
 }
 
 // view = {project(worldPoint) -> [sx, sy, depth], k: pixels per metre}
@@ -122,7 +129,12 @@ export function drawEffects(ctx, match, T, view) {
       const az = fxHash(i * 101 + n, 3) * 6.283, el = fxHash(i * 101 + n, 5) * 1.2 - 0.2, sp = size * (0.6 + fxHash(n, i)) * 0.9;
       const p = fxAdd(h.p, [Math.cos(az) * Math.cos(el) * sp * dt, Math.sin(az) * Math.cos(el) * sp * dt, Math.sin(el) * sp * dt - 4.9 * dt * dt]);
       const pq = project(p), hot = fxClamp(1 - dt / 3, 0, 1);
-      ctx.fillStyle = `rgba(255,${Math.round(140 + 100 * hot)},${Math.round(60 * hot)},${0.9 * (1 - dt / 7)})`; ctx.fillRect(pq[0] - 1.2, pq[1] - 1.2, 2.4, 2.4);
+      const chip = Math.max(1.4, Math.min(7, size * k * .035)) * (.7 + fxHash(i, n));
+      ctx.save(); ctx.translate(pq[0], pq[1]); ctx.rotate(az + dt * (.8 + fxHash(n, i)));
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = `rgba(49,43,40,${0.85 * (1 - dt / 7)})`;
+      ctx.beginPath(); ctx.moveTo(-chip, -chip * .25); ctx.lineTo(chip * .6, -chip * .6); ctx.lineTo(chip, chip * .35); ctx.lineTo(-chip * .4, chip * .6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = `rgba(255,166,69,${hot * (1 - dt / 7)})`; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
     }
   }
   ctx.globalCompositeOperation = prev;

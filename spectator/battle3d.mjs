@@ -104,10 +104,17 @@ void main(){vec3 w=pow(abs(normalize(ln)),vec3(6.));w/=max(dot(w,vec3(1.)),.001)
 void main(){uv=k;vc=col;seed=sz.y;kind=floor(sz.y/1000.);vec3 p=c+(cr*k.x+cu*k.y)*sz.x;wp=p;gl_Position=vp*vec4(p,1.);}`,
     `varying vec2 uv;varying vec4 vc;varying float seed,kind;varying vec3 wp;uniform vec3 cam;uniform float cover;${ATMOSPHERE_GLSL}${NOISE}${FOG}
 void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
+ if(kind>4.5){vec2 q=uv;float a=sd*.031; q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;
+ float edge=max(abs(q.x)*.8+abs(q.y)*.55,abs(q.y)*1.4);float m=1.-smoothstep(.52,.72,edge);
+ vec3 chip=mix(vec3(.12,.13,.15),vec3(.39,.31,.24),smoothstep(-.4,.5,q.y));
+ gl_FragColor=vec4(fogged(chip,wp,cam,cover),vc.a*m);return;}
+ if(kind>3.5){float n=fbm(uv*3.1+sd*.17);float f=length(vec2(uv.x*1.35,(uv.y+.17)*.82))+(n-.5)*.26;
+ float outer=1.-smoothstep(.34,.91,f);float core=1.-smoothstep(.04,.47,f);vec3 c=mix(vec3(1.,.19,.035),vec3(1.,.83,.44),core);
+ gl_FragColor=vec4(c*vc.a*outer,1.);return;}
  if(kind<.5){float g=pow(1.-r,1.6);gl_FragColor=vec4(vc.rgb*vc.a*g,1.);return;}                       // glow
  if(kind<1.5){float ring=exp(-pow((r-.8)*9.,2.));gl_FragColor=vec4(vc.rgb*vc.a*ring,1.);return;}         // shock ring
- float n=fbm(uv*1.7+sd*1.37),m=smoothstep(1.,.25,r+(n-.5)*.7);                                        // smoke / cloud puff
- vec3 c=vc.rgb;if(kind>2.5){float top=clamp(uv.y*.5+.5,0.,1.);c=mix(vec3(.55,.6,.66),vec3(.97,.96,.92),top*.7+n*.4);}
+ float n=fbm(uv*2.3+sd*1.37),m=1.-smoothstep(.23,1.,r+(n-.5)*.7);                                        // smoke / cloud puff
+ vec3 c=vc.rgb*mix(.73,1.22,clamp(n,0.,1.));if(kind>2.5){float top=clamp(uv.y*.5+.5,0.,1.);c=mix(vec3(.55,.6,.66),vec3(.97,.96,.92),top*.7+n*.4);}
  gl_FragColor=vec4(fogged(c,wp,cam,cover),vc.a*m);}`);
   // tracer ribbons (additive)
   const lineP = program(`attribute vec3 p;attribute vec4 col;attribute float side;uniform mat4 vp;varying vec4 vc;varying float s;void main(){vc=col;s=side;gl_Position=vp*vec4(p,1.);}`,
@@ -194,7 +201,11 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
         for (let s = 0; s < (u.role === 'flagship' ? 7 : 2); s++) {
           const a = hash(u.index * 31 + s, 7), b = hash(u.index * 31 + s, 11), fl = 0.6 + 0.4 * hash(s + tick * 13, u.index);
           const p = add(h.p, rotOut(h, [u.hit.centre[0] + (a - 0.6) * u.hit.semi[0] * 1.3, u.hit.centre[1] + (b - 0.5) * u.hit.semi[1] * 1.3, u.hit.centre[2] + u.hit.semi[2] * 0.4]));
-          glow.push({p, size: R * 0.09 * fl + 2, col: [1, 0.55, 0.18, 0.9 * fl]});
+          const phase = T * 2.7 + a * 6.283;
+          const size = R * 0.09 * fl + 2;
+          glow.push({p, size: size * 1.65, col: [1, 0.34, 0.08, 0.32 * fl]});
+          glow.push({p: add(p, [Math.sin(phase) * size * .12, 0, size * .35]), size, col: [1, .7, .3, .85 * fl], kind: 4, seed: (u.index * 71 + s * 19) % 997});
+          glow.push({p: add(p, [0, 0, size * .1]), size: size * .38, col: [1, .88, .52, .48 * fl]});
         }
       }
       if (td !== Infinity) {   // splash when the wreck reaches the sea
@@ -226,7 +237,15 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
       const dt = T - td; if (dt < 0 || dt > 9) continue;
       const u = match.units[i], h = sampleBattle(match, td).hulls[i], R = Math.max(...u.hit.semi), c = add(h.p, rotOut(h, u.hit.centre));
       const big = u.role === 'flagship' ? 1.4 : 2.2;
-      glow.push({p: c, size: R * big * (0.35 + 0.9 * Math.sqrt(Math.min(dt, 2.5) / 2.5)), col: [1, 0.62, 0.28, clamp(1 - dt / 4.5, 0, 1)]});
+      const envelope = R * big * (0.35 + 0.9 * Math.sqrt(Math.min(dt, 2.5) / 2.5));
+      const fade = clamp(1 - dt / 4.5, 0, 1);
+      glow.push({p: c, size: envelope * 1.2, col: [1, .34, .09, fade * .38]});
+      for (let j = 0; j < 7; j++) {
+        const a = j * 2.39996 + hash(i, j), spread = envelope * (.12 + .28 * hash(j, i));
+        const p = add(c, [Math.cos(a) * spread, Math.sin(a) * spread, envelope * (hash(i + 13, j) - .35) * .5]);
+        glow.push({p, size: envelope * (.28 + .24 * hash(i + 5, j)), col: [1, .65, .2, fade * .78], kind: 4, seed: (i * 71 + j * 23) % 997});
+        smoke.push({p: add(p, [0, 0, envelope * .1]), size: envelope * (.24 + dt * .07), col: [.23, .22, .21, .42 * clamp(1 - dt / 9, 0, 1)], kind: 2, seed: (i * 97 + j * 31) % 997});
+      }
       if (dt < 2) rings.push({p: c, size: R * big * (0.5 + dt * 2.2), col: [1, 0.95, 0.85, 0.6 * (1 - dt / 2)]});
       if (u.role === 'flagship') for (let n = 0; n < 5; n++) { const t0 = 0.3 + n * 0.6 + hash(i, n) * 0.4, a = (dt - t0) / 1.3; if (a < 0 || a > 1) continue;
         glow.push({p: add(c, rotOut(h, [(hash(i + n, 17) - 0.5) * u.hit.semi[0] * 1.6, (hash(i + n, 19) - 0.5) * u.hit.semi[1] * 1.6, 0])), size: R * 0.5 * (0.5 + a), col: [1, 0.6, 0.25, 1 - a]}); }
@@ -234,6 +253,7 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
         const az = hash(i * 101 + n, 3) * 6.283, el = hash(i * 101 + n, 5) * 1.2 - 0.2, sp = R * (0.6 + hash(n, i)) * 0.8;
         const p = [c[0] + Math.cos(az) * Math.cos(el) * sp * dt, c[1] + Math.sin(az) * Math.cos(el) * sp * dt, c[2] + Math.sin(el) * sp * dt - 4.9 * dt * dt];
         const hot = clamp(1 - dt / 3, 0, 1); glow.push({p, size: 1.6 + R * 0.01, col: [1, 0.5 + 0.4 * hot, 0.2 * hot, 0.9 * (1 - dt / 9)]});
+        if (n % 3 === 0) smoke.push({p, size: Math.max(1.8, R * .025) * (.6 + hash(i, n)), col: [.22, .21, .19, .85 * (1 - dt / 9)], kind: 5, seed: (n * 37 + i * 17 + Math.floor(dt * 20)) % 997});
         if (n % 4 === 0) smoke.push({p, size: 4 + dt * 3, col: [0.15, 0.14, 0.14, 0.5 * (1 - dt / 9)], kind: 2, seed: n});
       }
     }
@@ -370,7 +390,7 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
       gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STREAM_DRAW); disableAll();
       bindAttr(sprP, 'c', 3, 44, 0); bindAttr(sprP, 'k', 2, 44, 12); bindAttr(sprP, 'col', 4, 44, 20); bindAttr(sprP, 'sz', 2, 44, 36); gl.drawArrays(gl.TRIANGLES, 0, list.length * 6);
     };
-    gl.blendFunc(gl.ONE, gl.ONE); spriteDraw(glow, () => 0); spriteDraw(rings, () => 1);
+    gl.blendFunc(gl.ONE, gl.ONE); spriteDraw(glow, s => s.kind ?? 0); spriteDraw(rings, () => 1);
     smoke.sort((a, b) => len(sub(b.p, ec)) - len(sub(a.p, ec)));
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); spriteDraw(smoke, s => s.kind);
     gl.disable(gl.BLEND); gl.depthMask(true);
