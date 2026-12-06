@@ -32,3 +32,5 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 ## SKY-003 / T4 — sporting priority policy and checkpoint vouchers
 - T3.1 CI success (47658548432). Retained optional support and fixed budgets. Added validated per-craft declarative sport policy, mandatory terminal overrides, deterministic decision phase and action events. Removed support course teleport/reset; checkpoint voucher redemption now has an opportunity before match end. Vouchers apply only to abstract flagship energy accounting. No enemy inputs, combat tactics or aircraft engineering. No visual asset changes.
 - Eight additional regressions, including same-input priority ablation, early redemption, deterministic order independence and finite stock. CI pending at authoring; browser performance/visual review and competitive balance not verified.
+
+- First T4 CI failed because no-reset fixture exceeded existing bay limit (39 installed + 2 stock > 40). Corrected fixture to 1 stock; no budget relaxation or assertion weakening. Retest required.
