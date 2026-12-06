@@ -30,6 +30,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('#models').children.length>0&&document.querySelector('#clock').textContent.includes('/ 35:00'));
   assert.equal(await page.locator('#status').textContent(),'');
   assert.equal(await page.locator('#model').getAttribute('data-surface-renderer'),'webgl');
+  assert.equal(await page.locator('#scene').getAttribute('data-environment-renderer'),'webgl');
   assert.ok(await page.locator('#scene').evaluate(c=>c.width>0&&c.getContext('2d').getImageData(0,0,1,1).data[3]===255));
   await page.locator('#flaps').check();
   await page.locator('#doors').check();
@@ -51,6 +52,18 @@ try{
   await upload({...candidate,id:'arken'});await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('duplicate nation ID'));
   assert.ok((await page.locator('#models').textContent()).includes('Independent fixture'));
   if(name==='modules'){
+   const envAudit=await page.evaluate(async()=>{
+    const {drawEnvironment}=await import('/spectator/environment.mjs');const c=document.createElement('canvas');c.width=640;c.height=360;const ctx=c.getContext('2d');
+    const get=(t,w)=>{drawEnvironment(ctx,640,360,t,w);return ctx.getImageData(0,0,640,360).data.slice();};
+    const a=get(0,.2),b=get(24,.2),d=get(0,.2);let changedSky=0,changedSea=0,repeatDiff=0;
+    for(let i=0;i<a.length;i+=4){if(a[i]!==d[i]||a[i+1]!==d[i+1]||a[i+2]!==d[i+2])repeatDiff++;if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>5){if(i/4/640<180)changedSky++;else if(i/4/640>260)changedSea++;}}
+    return {changedSky,changedSea,repeatDiff,renderer:c.dataset.environmentRenderer,photo:c.toDataURL('image/png').split(',')[1]};
+   });
+   assert.equal(envAudit.renderer,'webgl');assert.equal(envAudit.repeatDiff,0);assert.ok(envAudit.changedSky>100);assert.ok(envAudit.changedSea>100);
+   await mkdir(resolve(root,'dist/environment-audit'),{recursive:true});
+   await writeFile(resolve(root,'dist/environment-audit/seascape.png'),Buffer.from(envAudit.photo,'base64'));
+   await page.locator('#scene').screenshot({path:resolve(root,'dist/environment-audit/spectator.png')});
+   console.log('environment audit '+JSON.stringify({changedSky:envAudit.changedSky,changedSea:envAudit.changedSea,repeatDiff:envAudit.repeatDiff}));
    const audit=await page.evaluate(async visual=>{
     const before=(await import('/spectator/render-before.mjs')).drawVisual,after=(await import('/spectator/render.mjs')).drawVisual;
     const results=[];

@@ -59,3 +59,7 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 ## SKY-MAT / T2 — reference fidelity and same-camera audit
 - T1 CI success (47661255268). Read user-provided Material Lab V2; local browser used CPU fallback, not original WebGL parity. Identified missing chip color/metalness, rivet highlight, uneven filtering and hard highlight clipping in T1. Restored those appearance-only mechanisms in host shader. No geometry, material assignments, or match engine changes.
 - Added actual fixture T1/T2 WebGL render comparison at two angles, silhouette alpha-mask equality, pixel-change assertion and artifact publication. CI pending at authoring. Visual quality and full V2 feature parity not certified; local reference CPU image is not a matched GPU benchmark.
+
+## SKY-ENV / T1 — cosmetic sky and sea shader
+- SKY-MAT T2 CI success (47661646639). Replaced spectator's flat gradient with separate WebGL sky/cloud and water reflection shader, fixed illustrative horizon, time-driven water normals, haze and explicit gradient fallback. Background samples replay time and weather only, without changes to rules, geometry or model materials. Bounded background fill resolution.
+- Added Chromium shader-path, animated sky/sea, deterministic repeat and screenshot checks. CI pending at authoring. No actual terrain, unified model lighting, mobile benchmark or aesthetic acceptance claimed.
