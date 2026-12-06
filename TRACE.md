@@ -28,3 +28,7 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 ## SKY-003 / T3.1 — user clarification / optional fleet
 - T3 CI passed (47657977460). Made support craft optional; exactly one flagship remains required and shared budget unchanged. Render ceilings explicitly separate from competition, no geometry score or silent simplification. Documented monumental flagship design intent and noncombat policy boundary. No geometry/texture changes.
 - Four regression cases: solo match, mandatory unique flagship, solo determinism, increased mesh detail does not alter ledger or verdict. CI pending at authoring. No physical size model, combat policies, or responsiveness simulation added; T4 still pending.
+
+## SKY-003 / T4 — sporting priority policy and checkpoint vouchers
+- T3.1 CI success (47658548432). Retained optional support and fixed budgets. Added validated per-craft declarative sport policy, mandatory terminal overrides, deterministic decision phase and action events. Removed support course teleport/reset; checkpoint voucher redemption now has an opportunity before match end. Vouchers apply only to abstract flagship energy accounting. No enemy inputs, combat tactics or aircraft engineering. No visual asset changes.
+- Eight additional regressions, including same-input priority ablation, early redemption, deterministic order independence and finite stock. CI pending at authoring; browser performance/visual review and competitive balance not verified.

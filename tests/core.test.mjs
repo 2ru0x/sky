@@ -4,6 +4,7 @@ import {validateVisual,poseVisual} from '../sdk/visual.mjs';
 import {validateNation,parseNation} from '../sdk/validate.mjs';
 import {simulate} from '../engine/referee.mjs';
 import {sampleReplay} from '../engine/replay.mjs';
+import {chooseSportAction,validateSportPolicy} from '../engine/policy.mjs';
 import {initInventory,redeemMaintenance,debitMaintenance,inventoryConserved} from '../engine/inventory.mjs';
 const load=id=>JSON.parse(readFileSync(new URL('../nations/'+id+'/nation.json',import.meta.url),'utf8'));
 export function checks(a,b){
@@ -63,6 +64,18 @@ export function checks(a,b){
  check("exactly one flagship remains mandatory",()=>{const f=a.hulls.find(h=>h.role==="flagship"),s=a.hulls.find(h=>h.role==="support");return rejects(()=>validateNation({...a,hulls:[]}))&&rejects(()=>validateNation({...a,hulls:[s]}))&&rejects(()=>validateNation({...a,hulls:[f,{...f,id:"second-flagship"}]}));});
  check("solo symmetric league remains deterministic",()=>{const n={...a,hulls:a.hulls.filter(h=>h.role==="flagship")},m={...n,id:"mirror"};return simulate([n,m]).verdict.winner===null&&eq(simulate([n,m]),simulate([n,m]));});
  check("decorative mesh detail never spends competitive resources",()=>{const n=JSON.parse(JSON.stringify(a));const v=n.hulls[0].visual;const p=v.parts[0],offset=p.vertices.length;p.vertices.push(...p.vertices.slice(0,3).map(q=>[...q]));p.triangles.push([offset,offset+1,offset+2]);return validateVisual(v).vertices>validateVisual(a.hulls[0].visual).vertices&&eq(validateNation(n),validateNation(a))&&eq(simulate([n,b]),simulate([a,b]));});
+
+ const sport=JSON.parse(JSON.stringify(a));sport.hulls[0].parts=["hull","drive"];sport.hulls[0].supplies=0;sport.hulls[1].parts=["hull","drive","service"];sport.hulls[1].supplies=2;
+ const control=JSON.parse(JSON.stringify(sport));control.hulls[1].policy=["course","service"];
+ const configured=JSON.parse(JSON.stringify(sport));configured.hulls[1].policy=["service","course"];
+ check("sport policy rejects malformed or unsupported actions",()=>[null,[],["pause"],["course","course"],["course","unknown"]].every(p=>rejects(()=>validateSportPolicy(p,"support")))&&rejects(()=>validateSportPolicy(["service","course"],"flagship")));
+ check("mandatory terminal state overrides priority",()=>{const h={role:"support",policy:["service","course"],pendingService:true,supplies:2,energy:100};return chooseSportAction({...h,docked:true},0)==="finished"&&chooseSportAction({...h,retired:true},0)==="retired"&&chooseSportAction({...h,energy:0},0)==="inactive";});
+ check("priority order selects eligible sporting behavior",()=>{const h={role:"support",pendingService:true,supplies:1,energy:90,progress:25};return chooseSportAction({...h,policy:["service","course"]},0)==="service"&&chooseSportAction({...h,policy:["course","service"]},0)==="course"&&chooseSportAction({...h,policy:["service","course"],supplies:0},0)==="course";});
+ check("policy ablation exercises early checkpoint and finite vouchers",()=>{const opponent={...sport,id:"mirror"},x=simulate([configured,opponent]),y=simulate([control,opponent]);const hx=x.frames.at(-1).teams[0].hulls,hy=y.frames.at(-1).teams[0].hulls;return x.events.some(e=>e.team===sport.id&&e.event==="service supply used"&&e.t<x.verdict.t/2)&&!y.events.some(e=>e.team===sport.id&&e.event==="service supply used")&&hx[0].energy>hy[0].energy&&hx[1].usedSupplies===2&&hy[1].usedSupplies===0;});
+ check("support does not reset route or determine victory",()=>{const n=JSON.parse(JSON.stringify(configured));n.hulls[1].parts=["hull","drive","flow","flow"];const m=simulate([n,{...n,id:"mirror"}]);return m.frames.every((f,i)=>!i||f.teams[0].hulls[1].progress>=m.frames[i-1].teams[0].hulls[1].progress)&&m.verdict.winner===null;});
+ check("pause action is conditional, not an unconditional stat",()=>{const h={role:"flagship",policy:["pause","course"],energy:100,progress:20};return chooseSportAction(h,1)==="pause"&&chooseSportAction(h,.2)==="course"&&chooseSportAction({...h,progress:98},1)==="course";});
+ check("hull input order does not affect simulation states",()=>{const n={...configured,hulls:[...configured.hulls].reverse()},opponent={...sport,id:"mirror"},x=simulate([configured,opponent]),y=simulate([n,opponent]);const normalized=m=>m.frames.map(f=>f.teams[0].hulls.slice().sort((a,b)=>a.id.localeCompare(b.id)));return eq(x.verdict,y.verdict)&&eq(normalized(x),normalized(y));});
+ check("policy changes remain budget independent",()=>eq(validateNation(configured),validateNation(control)));
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');

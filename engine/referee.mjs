@@ -1,34 +1,50 @@
 import {validateNation} from '../sdk/validate.mjs';
 import {clamp} from '../sdk/visual.mjs';
 import {initInventory,redeemMaintenance,debitMaintenance,inventoryConserved} from './inventory.mjs';
+import {sportPolicy,chooseSportAction} from './policy.mjs';
 export function simulate(nations,{seed=1729,swap=false}={}){
  if(!Array.isArray(nations)||nations.length!==2||nations[0].id===nations[1].id||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw Error("invalid match");
- const teams=nations.map((n,i)=>({id:n.id,name:n.name,used:validateNation(n),side:swap?1-i:i,hulls:n.hulls.map(h=>({id:h.id,name:h.name,role:h.role,parts:h.parts,...initInventory(h.supplies??0),progress:0,energy:100,integrity:100,speed:0,gate:0,docked:false,retired:false,phase:"course",preference:n.preference}))}));
+ const teams=nations.map((n,i)=>({id:n.id,name:n.name,used:validateNation(n),side:swap?1-i:i,hulls:n.hulls.map(h=>({id:h.id,name:h.name,role:h.role,parts:h.parts,...initInventory(h.supplies??0),progress:0,energy:100,integrity:100,speed:0,gate:0,docked:false,retired:false,phase:"course",policy:sportPolicy(h),action:"course",pendingService:false,preference:n.preference}))}));
  let r=seed>>>0;const rand=()=>{r=(Math.imul(r,1664525)+1013904223)>>>0;return r/4294967296;};
  const frames=[],events=[],gates=[22,49,76];let verdict;
  const save=(t,weather)=>frames.push({t,weather,teams:teams.map(team=>({id:team.id,side:team.side,hulls:team.hulls.map(h=>({...h}))}))});
  save(0,0);
  for(let t=1;t<=2100;t++){
   const weather=.64*Math.sin(t/83)+.4*Math.sin(t/37)+(rand()-.5)*.28;
-  for(const team of teams){const suppliers=team.hulls.filter(h=>h.role==="support"&&!h.retired).sort((a,b)=>a.id.localeCompare(b.id));for(const h of team.hulls){
-   if(h.docked||h.retired)continue;const count=k=>h.parts.filter(x=>x===k).length;
-   const pace=(h.preference==="swift"?1.10:h.preference==="reserve"?.93:1)+.04*(count("drive")-1)+.015*count("flow");
-   h.phase=h.progress>=97?"terminal":"course";
-   h.speed+=( (h.phase==="terminal"?.45:pace)-h.speed)*.12;
-   h.progress=clamp(h.progress+h.speed*.105,0,100);
-   const cost=(.026+h.speed*.013)/(1+.23*count("reserve"));
-   // Debit before applying a benefit; never spend the same credit twice.
-   let credit=0;const request=Math.min(6,Math.floor(cost*1000));
-   for(const supplier of suppliers){if(!supplier.retired)credit+=debitMaintenance(supplier,request-credit);if(credit===request)break;}
-   h.energy=clamp(h.energy-cost+credit/1000,0,100);
-   h.integrity=clamp(h.integrity-Math.max(0,Math.abs(weather)-.68-.08*count("brace")-.04*count("flow"))*.065-(h.energy===0?.13:0),0,100);
-   h.retired=h.integrity===0;
-   const event=e=>events.push({t,team:team.id,hull:h.id,event:e});
-   if(h.retired){h.speed=0;h.phase="retired";event("retired");continue;}
-   if(h.gate<3&&h.progress>=gates[h.gate]){h.gate++;event("gate "+h.gate);}
-   if(h.role==="support"&&h.progress===100){if(redeemMaintenance(h))event("service supply used");h.progress=0;h.gate=0;event("service circuit");}
-   if(h.role==="flagship"&&h.progress===100&&h.gate===3&&h.speed<=.55){h.docked=true;h.speed=0;h.phase="docked";event("docked");}
-  }}
+  for(const team of teams){
+   const ordered=[...team.hulls].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+   const event=(h,e)=>events.push({t,team:team.id,hull:h.id,event:e});
+   // Resolve decisions from the same tick boundary, then commit each phase.
+   const decisions=ordered.map(h=>[h,chooseSportAction(h,weather)]);
+   for(const [h,action] of decisions){
+    if(h.action!==action){h.action=action;event(h,"action "+action);}
+    if(action==="service"){if(redeemMaintenance(h))event(h,"service supply used");h.pendingService=false;}
+    else if(action==="course")h.pendingService=false;
+   }
+   const suppliers=ordered.filter(h=>h.role==="support"&&!h.retired);
+   for(const [h,action] of decisions){
+    if(h.docked||h.retired)continue;
+    const count=k=>h.parts.filter(x=>x===k).length;
+    const pace=(h.preference==="swift"?1.10:h.preference==="reserve"?.93:1)+.04*(count("drive")-1)+.015*count("flow");
+    h.phase=h.progress>=97?"terminal":"course";
+    // These are scalar board-game states, not physical flight controls.
+    if(action==="pause"||action==="service"||action==="inactive")h.speed=0;
+    else {h.speed+=((h.phase==="terminal"?.45:pace)-h.speed)*.12;h.progress=clamp(h.progress+h.speed*.105,0,100);}
+    const cost=action==="inactive"?0:action==="pause"||action==="service"?.012:(.026+h.speed*.013)/(1+.23*count("reserve"));
+    let credit=0;
+    // Checkpoint vouchers are abstract scoring discounts for the flagship only.
+    if(h.role==="flagship"&&action==="course"){
+     const request=Math.min(6,Math.floor(cost*1000));
+     for(const supplier of suppliers){credit+=debitMaintenance(supplier,request-credit);if(credit===request)break;}
+    }
+    h.energy=clamp(h.energy-cost+credit/1000,0,100);
+    h.integrity=clamp(h.integrity-Math.max(0,Math.abs(weather)-.68-.08*count("brace")-.04*count("flow"))*(action==="pause"?.015:.065)-(h.energy===0?.13:0),0,100);
+    h.retired=h.integrity===0;
+    if(h.retired){h.speed=0;h.phase="retired";h.action="retired";h.pendingService=false;event(h,"retired");continue;}
+    if(h.gate<3&&h.progress>=gates[h.gate]){h.gate++;if(h.role==="support")h.pendingService=true;event(h,"gate "+h.gate);}
+    if(h.progress===100&&h.gate===3&&h.speed<=.55){h.docked=true;h.speed=0;h.phase="docked";h.action="finished";h.pendingService=false;event(h,h.role==="flagship"?"docked":"support finished");}
+   }
+  }
   if(!teams.every(team=>team.hulls.every(inventoryConserved)))throw Error("inventory conservation failure");
   const a=teams[0].hulls.find(h=>h.role==="flagship"),b=teams[1].hulls.find(h=>h.role==="flagship");
   const aw=a.docked||b.retired,bw=b.docked||a.retired;
