@@ -110,8 +110,9 @@ try{
   const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(pathToFileURL(resolve(root,'dist/battle.html')).href);
   await page.waitForFunction(()=>window.__battleReady===true,null,{timeout:180000});
-  const info=await page.evaluate(()=>{document.getElementById('play').click();window.__setTime(95);const m=window.__match;return {frames:m.frames.length,shots:m.shots.length,verdict:m.verdict};});
+  const info=await page.evaluate(()=>{document.getElementById('play').click();window.__setTime(95);const m=window.__match;return {frames:m.frames.length,shots:m.shots.length,verdict:m.verdict,counts:Object.values(m.units.reduce((c,u)=>(c[u.team]=(c[u.team]??0)+1,c),{})).sort((a,b)=>a-b)};});
   assert.ok(info.frames>60&&info.shots>0&&info.verdict);
+  assert.deepEqual(info.counts,[6,9]);
   await page.waitForTimeout(1500);
   const shot=await page.screenshot();assert.ok(shot.length>20000);
   await mkdir(resolve(root,'dist/battle-audit'),{recursive:true});await writeFile(resolve(root,'dist/battle-audit/battle3d-mobile.png'),shot);

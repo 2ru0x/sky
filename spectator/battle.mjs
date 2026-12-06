@@ -1,13 +1,14 @@
 import {simulateBattle, sampleBattle, shotPosition, aimState} from '../engine/battle.mjs';
 import {drawEffects, fxWreck} from './effects.mjs';
 import {parseNation} from '../sdk/validate.mjs';
+import {expandedSpectatorRoster} from './roster.mjs';
 import {drawVisual, canvasFit} from './render.mjs';
 const $ = id => document.getElementById(id);
 const COLORS = ['#8fc1dd', '#e6ad83'];
 const FORWARD_YAW = {"+x": 0, "-x": Math.PI, "+y": -Math.PI / 2, "-y": Math.PI / 2};
 
 async function main() {
-  const pair = typeof EMBEDDED !== 'undefined' ? EMBEDDED : await Promise.all(['arken', 'fronsen'].map(async id => parseNation(await (await fetch('../nations/' + id + '/nation.json')).text())));
+  const pair = (typeof EMBEDDED !== 'undefined' ? EMBEDDED : await Promise.all(['arken', 'fronsen'].map(async id => parseNation(await (await fetch('../nations/' + id + '/nation.json')).text())))).map(expandedSpectatorRoster);
   let match, T = 0, playing = false, last = performance.now(), cam = {az: -0.55, el: 0.62, zoom: 1}, drag = null;
   const hullOf = u => pair.find(n => n.id === u.team).hulls.find(h => h.id === u.id);
   const teamIdx = id => pair.findIndex(n => n.id === id);

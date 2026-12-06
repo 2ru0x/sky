@@ -126,3 +126,8 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 ## SKY-FLEET / T1 — expanded registration capacity
 - Added explicit version 3 roster profile: 4→12 craft per nation; tripled abstract non-armament national credits; preserved unique flagship, arms cap, per-hull and geometry limits. Mixed profiles are rejected by both match entry points. Version 2 and its frozen fingerprints remain unchanged; expanded replay identifies its separate profile.
 - Added admission boundary, profile consistency and 12-per-team noncombat replay checks. Original submitted manifests remain unmodified; no automated duplication or combat mechanics changes. Source replacement checks passed. Node/CI/browser and expanded battle performance not verified in this environment.
+
+
+## SKY-FLEET / T2 — spectator roster activation
+- Both 2D and 3D spectator entry points now expand the actual exhibition roster to 3× original craft count via one shared helper, including standalone builds. Arken 3→9, Fronsen 2→6. Extra support craft reuse authored geometry, have unique IDs and no weapons; original submitted craft and files remain unchanged. One flagship per side. No changes to referee algorithms or armament.
+- Added roster size, admission, nonmutation and unchanged-original checks, plus browser replay count assertion. New CI and device performance pending.

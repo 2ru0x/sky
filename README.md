@@ -21,3 +21,6 @@ Open the spectator with the two registered manifests. The same seed is used for 
 
 ## Fleet engagement (SKY-BAT)
 `npm run battle` runs a 60-minute headless match of the two fixtures and prints verdict and statistics; `spectator/battle.html` (or `dist/battle.html`) replays it with tracers, impacts and fleet state. Rules: constitution/RULES.md (SKY-BAT). Schema: sdk/README.md. Gap audit: [docs/COMBAT-AUDIT.md](docs/COMBAT-AUDIT.md).
+
+### Expanded spectator roster
+The 2D/3D spectator starts with an expanded exhibition roster (Arken 9, Fronsen 6), derived without modifying the authored submissions. Extra support craft reuse the original models and are unarmed; the original competition manifests remain available for the original headless fixtures.

@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {expandedSpectatorRoster} from '../spectator/roster.mjs';
 import {BUDGET,EXPANDED_FLEET_BUDGET,hullLedger} from '../engine/catalog.mjs';
 import {validateVisual,poseVisual} from '../sdk/visual.mjs';
 import {validateNation,parseNation,assertFleetProfile} from '../sdk/validate.mjs';
@@ -18,6 +19,7 @@ export function checks(a,b){
  check("expanded roster has unchanged armament and per-hull limits",()=>EXPANDED_FLEET_BUDGET.arms===BUDGET.arms&&rejects(()=>validateNation({...roster(12),hulls:roster(12).hulls.map((h,i)=>i===1?{...h,role:"flagship"}:h)})));
  check("expanded registration keeps one profile across a round",()=>{assertFleetProfile([roster(12),roster(12)]);return rejects(()=>assertFleetProfile([a,roster(12)]));});
  check("expanded noncombat roster is actually represented in replay",()=>{const n=roster(12),m=simulate([n,{...n,id:"expanded-mirror"}]);return m.frames.every(f=>f.teams.every(x=>x.hulls.length===12));});
+ check("spectator expanded roster uses exactly 3x actual craft without changing original models",()=>[a,b].every(n=>{const before=JSON.stringify(n),x=expandedSpectatorRoster(n);return x.version===3&&x.hulls.length===3*n.hulls.length&&validateNation(x).hulls===x.hulls.length&&x.hulls.slice(n.hulls.length).every(h=>!h.weapons?.length)&&x.hulls.filter(h=>h.role==="flagship").length===1&&JSON.stringify(n)===before&&x.hulls.slice(0,n.hulls.length).every((h,i)=>h===n.hulls[i])&&expandedSpectatorRoster(x)===x;}));
  check("json round trip",()=>eq(parseNation(JSON.stringify(a)),a));
  check("unknown property rejected",()=>rejects(()=>parseNation(JSON.stringify({...a,script:"bad"}))));
  check("unknown parent rejected",()=>{const v=JSON.parse(JSON.stringify(a.hulls[0].visual));v.parts[0].parent="missing";return rejects(()=>validateVisual(v));});

@@ -3,6 +3,7 @@
 // World frame of the replay: x/y horizontal, z up (metres). GL frame here: x, y up, -z = world y.
 import {simulateBattle, sampleBattle, shotPosition, aimState, BATTLE} from '../engine/battle.mjs';
 import {parseNation} from '../sdk/validate.mjs';
+import {expandedSpectatorRoster} from './roster.mjs';
 import {poseVisual} from '../sdk/visual.mjs';
 import {toHullFrame} from '../engine/arms.mjs';
 import {ATMOSPHERE_GLSL, atmosphereCover} from './atmosphere.mjs';
@@ -40,7 +41,7 @@ import {fxIndex, fxWreck} from './effects.mjs';
 
   // ------------------------------------------------------------------ data
   const params = new URLSearchParams(location.search);
-  const nations = typeof EMBEDDED !== 'undefined' ? EMBEDDED : await Promise.all(['arken', 'fronsen'].map(async id => parseNation(await (await fetch('../nations/' + id + '/nation.json')).text())));
+  const nations = (typeof EMBEDDED !== 'undefined' ? EMBEDDED : await Promise.all(['arken', 'fronsen'].map(async id => parseNation(await (await fetch('../nations/' + id + '/nation.json')).text())))).map(expandedSpectatorRoster);
   let match, T = 0, playing = true, speed = 8;
   const hullOf = u => nations.find(n => n.id === u.team).hulls.find(h => h.id === u.id);
   const teamIdx = id => nations.findIndex(n => n.id === id);
