@@ -46,3 +46,5 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 ## SKY-003 / T7 — integration audit
 - T6 CI success (47659393393). Inspected SDK, budgets, referee, policy, inspection, research, replay and spectator boundaries. Fixed failed-import transaction, invalid swap state and replay alias to submitted parts. Updated stale SDK wording. No geometry/material/texture changes.
 - Added five core checks and two actual Chromium entry-point smoke cases to CI. Browser run pending at authoring. Documented noncompetitive/fixture-only functions and remaining original requirements in docs/INTEGRATION-AUDIT.md; no independent Claude submission or physical engineering completion claimed.
+
+- First T7 CI (47659639673): 74 core checks and build passed; browser setup failed because ubuntu-latest resolved to 26.04, unsupported by pinned Playwright 1.56.1. Pin Ubuntu 24.04; actual browser execution must be confirmed on rerun.
