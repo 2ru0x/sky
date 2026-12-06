@@ -55,3 +55,7 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 
 ## SKY-MAT / T1 — shared procedural surface standard
 - T1 SDK CI success (47660058469). Transferred user Material Lab V2 visual vocabulary and tuned finish defaults to shared WebGL mesh renderer, preserving authored assets and common referee. Added explicit finish slots, object-local triplanar sampling, depth test and Canvas fallback. Added browser assertion for actual WebGL selection and core material independence check. CI pending. Not full laboratory parity; no art acceptance or mobile performance measured. SKY-004 T2 submission spec remains pending.
+
+## SKY-MAT / T2 — reference fidelity and same-camera audit
+- T1 CI success (47661255268). Read user-provided Material Lab V2; local browser used CPU fallback, not original WebGL parity. Identified missing chip color/metalness, rivet highlight, uneven filtering and hard highlight clipping in T1. Restored those appearance-only mechanisms in host shader. No geometry, material assignments, or match engine changes.
+- Added actual fixture T1/T2 WebGL render comparison at two angles, silhouette alpha-mask equality, pixel-change assertion and artifact publication. CI pending at authoring. Visual quality and full V2 feature parity not certified; local reference CPU image is not a matched GPU benchmark.

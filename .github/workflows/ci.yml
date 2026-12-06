@@ -5,6 +5,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -19,4 +21,9 @@ jobs:
         with:
           name: independent-exhibition-sdk
           path: dist/sdk/iron-sky-exhibition-sdk-2.0.0.tgz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: surface-before-after
+          path: dist/surface-audit/
           if-no-files-found: error

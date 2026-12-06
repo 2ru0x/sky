@@ -21,31 +21,38 @@ float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fb(vec2 p){return .55*noise2(p)+.27*noise2(p*2.07)+.12*noise2(p*4.11)+.06*noise2(p*8.3);}
 vec3 sky(vec3 r){float t=smoothstep(-.45,.8,r.y);return mix(vec3(.13,.15,.14),vec3(.65,.76,.89),t)+pow(max(0.,dot(r,normalize(vec3(-.35,.8,.4)))),5.)*vec3(.26,.25,.2);}
-vec3 finishSample(vec2 q){
+vec4 finishSample(vec2 q){
  float pix=max(length(dFdx(q)),length(dFdy(q))),vis=1.-smoothstep(.025,.14,pix);
+ float panelVis=1.-smoothstep(.20,.70,pix),grainVis=1.-smoothstep(.012,.045,pix),fineVis=1.-smoothstep(.002,.012,pix);
  float row=floor(q.y*.74);vec2 panel=vec2(q.x*.64+h(vec2(row,17.))*1.8,q.y*.74),f=fract(panel);
  float seam=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
- float tone=h(floor(panel))-.5,cloud=fb(q*.65)-.5,grit=fb(q*22.)-.5,fine=fb(q*95.)-.5;
- float oxide=smoothstep(.45,.78,fb(q*2.7)),stain=smoothstep(.54,.77,fb(vec2(q.x*12.,q.y*.85)))*smoothstep(.15,.9,f.y);
- float line=(1.-smoothstep(.002,.012+pix*.32,seam))*skin*vis;
+ float tone=(h(floor(panel))-.5)*panelVis,cloud=fb(q*.65)-.5,grit=(fb(q*22.)-.5)*grainVis,fine=(fb(q*95.)-.5)*fineVis;
+ float oxide=smoothstep(.43,.75,fb(q*2.7)),stain=smoothstep(.52,.76,fb(vec2(q.x*12.,q.y*.85)))*mix(.5,smoothstep(.15,.9,f.y),skin)*panelVis;
+ float line=(1.-smoothstep(.002,.012+pix*.32,seam))*skin*panelVis;
  float a0=1.-smoothstep(0.,.048,f.y),a1=1.-smoothstep(0.,.048,1.-f.y),b0=1.-smoothstep(0.,.035,f.x),b1=1.-smoothstep(0.,.035,1.-f.x);
- float rim=((a0-a1)*.09+(b0-b1)*.06)*skin*vis;
- float billow=sin(f.x*3.14159)*sin(f.y*3.14159)*(h(floor(panel)+vec2(7.,5.))-.28)*skin;
+ float rim=((a0-a1)*.09+(b0-b1)*.06)*skin*panelVis;
+ float billow=sin(f.x*3.14159)*sin(f.y*3.14159)*(h(floor(panel)+vec2(7.,5.))-.28)*skin*panelVis;
  float chip=(1.-smoothstep(.01,.055,seam))*smoothstep(.69,.86,fb(q*40.))*wear*vis*skin;
  vec2 rv=vec2((fract(panel.x*7.)-.5)/7.,abs(f.y-.064));
  float rivet=(1.-smoothstep(.009,.024+pix*.16,length(rv)))*vis*skin*step(.19,h(vec2(floor(panel.x*7.),row)));
- float value=(1.+detail*(tone*.15*skin+cloud*.21+grit*.08*vis+billow*.06+fine*.032*vis))*(1.-wear*(oxide*.13+stain*.17))*(1.-line*detail*.32)*(1.+rim*detail)*(1.-rivet*.21*detail);
- float r=clamp(rough+cloud*.11+grit*.06*detail*vis+wear*oxide*.10+tone*.095*skin*detail,.15,.95);
- float relief=detail*vis*(rim+billow*.04+(fabric>.5?sin(q.x*570.)*sin(q.y*570.)*.024:fine*.027));
- return vec3(value,r,relief+chip*.12);
+ float rimDot=(1.-smoothstep(.010,.025+pix*.12,length(rv+vec2(.006,-.006))))*vis*skin*step(.19,h(vec2(floor(panel.x*7.),row)));
+ float value=(1.+detail*(tone*.15*skin+cloud*.21+grit*.08+billow*.06+fine*.032))*(1.-wear*(oxide*.19+stain*.23))*(1.-line*detail*.22)*(1.+rim*detail)*(1.-rivet*.19*detail)+rimDot*.023*detail;
+ float r=clamp(rough+cloud*.11+grit*.06*detail+wear*oxide*.10+tone*.095*skin*detail,.15,.95);
+ float weaveVis=1.-smoothstep(.001,.005,pix);
+ float relief=detail*(rim+billow*.04+(fabric>.5?sin(q.x*570.)*sin(q.y*570.)*.024*weaveVis:fine*.027));
+ return vec4(value,r,relief,chip);
 }
 void main(){
  vec3 N=normalize(n),w=pow(abs(normalize(ln)),vec3(6.));w/=max(dot(w,vec3(1.)),.001);
  // Blend object-local planar projections, keeping the texture attached to authored parts during articulation.
- vec3 a=finishSample(p.yz*5.6),b=finishSample(p.xz*5.6),c=finishSample(p.xy*5.6),v=a*w.x+b*w.y+c*w.z;
- vec3 dx=dFdx(vec3(gl_FragCoord.xy,v.z*9.)),dy=dFdy(vec3(gl_FragCoord.xy,v.z*9.));
- N=normalize(N+vec3(-dx.z,dy.z,0.)*.35);
- vec3 C=base*v.x;float R=v.y,M=metal;
+ vec4 a=finishSample(p.yz*5.6),b=finishSample(p.xz*5.6),c=finishSample(p.xy*5.6),v=a*w.x+b*w.y+c*w.z;
+ // Face normals remain authored; only the optical micro-relief is perturbed.
+ vec2 slope=clamp(vec2(dFdx(v.z),dFdy(v.z))*3.15,vec2(-.12),vec2(.12));
+ N=normalize(N+vec3(-slope.x,-slope.y,0.));
+ float chip=clamp(v.w*.85,0.,.45);
+ vec3 C=mix(base*v.x,vec3(.59,.61,.59),chip);
+ float R=mix(v.y,.38,chip),M=mix(metal,1.,chip);
+ M*=1.-metal*wear*clamp(1.-v.x,0.,.35)*.8;
  vec3 V=vec3(0.,0.,1.),L=normalize(vec3(-.4,.8,.66));if(dot(N,V)<0.)N=-N;
  float nl=max(dot(N,L),0.),nv=max(dot(N,V),.001);vec3 H=normalize(V+L);
  float nh=max(dot(N,H),0.),vh=max(dot(V,H),0.),rr=R*R,a2=rr*rr;
@@ -55,6 +62,8 @@ void main(){
  vec3 light=vec3(1.,.98,.91),reflection=mix(sky(reflect(-V,N)),vec3(.32,.35,.35),R*R*.75),fres=F0+(1.-F0)*pow(1.-nv,5.);
  float reflectGain=mix(1.02,.85,fabric);
  vec3 col=C*(1.-M)*(sky(N)*.58+light*nl*.67)+spec*light*nl*1.06+reflection*fres*(reflectGain-.22*R);
+ // Soft highlight shoulder, leaving midtones largely intact instead of hard clipping.
+ col=max(col,0.);col=col/(1.+.18*max(col-vec3(.55),vec3(0.)));
  gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(.4545)),alpha);
 }`;
 let surfaceGPU;

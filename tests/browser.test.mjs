@@ -1,13 +1,17 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve,sep,extname} from 'node:path';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const fixture=JSON.parse(await readFile(resolve(root,'nations/arken/nation.json'),'utf8'));
+const beforeSurface=execFileSync('git',['show','d9504b6422b80debd205e5dfa9e48e67b503399f:spectator/surface.mjs'],{encoding:'utf8',cwd:root});
+const beforeRender=execFileSync('git',['show','d9504b6422b80debd205e5dfa9e48e67b503399f:spectator/render.mjs'],{encoding:'utf8',cwd:root}).replace("'./surface.mjs'","'./surface-before.mjs'");
 const server=createServer(async(req,res)=>{
  try{
+  if(req.url==='/spectator/surface-before.mjs'||req.url==='/spectator/render-before.mjs'){res.setHeader('Content-Type','text/javascript');res.end(req.url.includes('surface-before')?beforeSurface:beforeRender);return;}
   const p=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
   if(!p.startsWith(root.endsWith(sep)?root:root+sep))throw Error('outside root');
   const data=await readFile(p);
@@ -46,6 +50,22 @@ try{
   assert.ok((await page.locator('#models').textContent()).includes('Independent fixture'));
   await upload({...candidate,id:'arken'});await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('duplicate nation ID'));
   assert.ok((await page.locator('#models').textContent()).includes('Independent fixture'));
+  if(name==='modules'){
+   const audit=await page.evaluate(async visual=>{
+    const before=(await import('/spectator/render-before.mjs')).drawVisual,after=(await import('/spectator/render.mjs')).drawVisual;
+    const results=[];
+    for(const yaw of [.40,1.15]){
+     const render=fn=>{const c=document.createElement('canvas');c.width=640;c.height=360;const ctx=c.getContext('2d');fn(ctx,visual,{phase:'course'},320,180,92,yaw,.48);if(c.dataset.surfaceRenderer!=='webgl')throw Error('audit did not use WebGL');return c;};
+     const a=render(before),b=render(after),x=a.getContext('2d').getImageData(0,0,640,360).data,y=b.getContext('2d').getImageData(0,0,640,360).data;
+     let coverage=0,maskDelta=0,delta=0,changed=0;
+     for(let i=0;i<x.length;i+=4){const ma=x[i+3]>127,mb=y[i+3]>127;if(ma!==mb)maskDelta++;if(ma&&mb){coverage++;const d=(Math.abs(x[i]-y[i])+Math.abs(x[i+1]-y[i+1])+Math.abs(x[i+2]-y[i+2]))/3;delta+=d;if(d>2)changed++;}}
+     const panel=document.createElement('canvas');panel.width=640;panel.height=740;const g=panel.getContext('2d');g.fillStyle='#27383e';g.fillRect(0,0,640,740);g.drawImage(a,0,0);g.drawImage(b,0,370);g.fillStyle='#fff';g.font='14px sans-serif';g.fillText('T1 / before',12,20);g.fillText('T2 / after',12,390);
+     results.push({yaw,coverage,maskDelta,meanRGBDelta:delta/coverage,changed,photo:panel.toDataURL('image/jpeg',.67).split(',')[1]});
+    }return results;
+   },fixture.hulls[0].visual);
+   await mkdir(resolve(root,'dist/surface-audit'),{recursive:true});
+   for(const {photo,...stats} of audit){assert.ok(stats.coverage>1000);assert.equal(stats.maskDelta,0);assert.ok(stats.changed>20);await writeFile(resolve(root,'dist/surface-audit/view-'+stats.yaw+'.jpg'),Buffer.from(photo,'base64'));console.log('surface audit '+JSON.stringify(stats));if(stats.yaw===.40)console.log('SURFACE_AUDIT_IMAGE '+photo);}
+  }
   assert.deepEqual(errors,[]);await page.close();console.log(name+' Chromium smoke passed');
  }
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

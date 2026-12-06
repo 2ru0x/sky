@@ -26,3 +26,5 @@ Node 22+. Unpack iron-sky-exhibition-sdk-2.0.0.tgz, then run `node sdk/check.mjs
 
 ## Shared surface standard (Material Lab V2 derived)
 Explicit optional material slots: olive, aluminium, graphite, blue-grey; fabric already exists. Legacy body/trim/accent/glass/dark remain valid. Host renderer uses object-local procedural panel tone, oxidation, stains, rivet marks, fine relief and broad environment reflection. The host owns finish parameters. No per-nation shader code or external textures. No changes to authored meshes, resource ledger or match results. WebGL unavailable: flat Canvas fallback, not equivalent material fidelity.
+
+T2 surface revision: improved optical wear, metal exposure, filtered detail, restrained highlights; no manifest changes. T1-to-T2 same-camera silhouette checks are part of browser CI. See host surface standard for details.
