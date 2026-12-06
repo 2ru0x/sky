@@ -14,3 +14,8 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 - Scope: neutral fictional league, no real flight dynamics or weapon-related engineering. Visual geometry and texture untouched.
 - Exact terminal position and stationary state; snapshot every discrete event; sample replay by timestamp instead of frame index. Interpolate continuous display fields only; do not interpolate across resets or terminal flags.
 - Added five regression tests. Node and build execution must be confirmed by CI. Known limits: scalar synthetic route, support circuit reset still explicit, no real-world geometry-derived performance, no browser execution verification.
+
+## SKY-003 / T2 — abstract resource conservation
+- T1 GitHub CI success (47657419603).
+- Replaced indefinitely reusable maintenance benefit with debited finite integer credits, explicit stock and credit conservation, and per-tick invariant. Retained existing national and hull credit limits, exposed installed resource breakdown, and updated spectator accounting.
+- Added seven regressions including exact bay bounds, aggregate budget rejection, real exercised consumption path and ablation. CI pending at authoring. No physical packing, weapon systems, or geometry-derived aircraft performance. No external assets changed.

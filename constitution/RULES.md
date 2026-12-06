@@ -5,3 +5,5 @@ The referee owns motion, resource ledger, synthetic environmental conditions and
 Installed equipment and abstract maintenance inventory share hull-level bay credits and national budgets. Stock is finite and deducted by the referee. No ammunition or weapon-performance model is specified.
 
 Replay snapshots include every discrete event. Continuous display values interpolate between snapshots; discrete flags are held until their event. The fictional terminal state is recorded at the exact course endpoint with stationary status. Course progress is a synthetic sporting state, not physical flight dynamics.
+
+Maintenance accounting: each redeemed consumable creates a finite integer balance of abstract service credits. Credits are debited once before applying a sporting energy discount; unused credits stay recorded. Initial stock equals remaining plus consumed stock, and earned service equals remaining plus spent service. Hull bay credits are abstract and do not establish geometric fit. No weapon or ammunition allocation, physical packing or real flight engineering is modeled.

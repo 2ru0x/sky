@@ -4,6 +4,7 @@ import {validateVisual,poseVisual} from '../sdk/visual.mjs';
 import {validateNation,parseNation} from '../sdk/validate.mjs';
 import {simulate} from '../engine/referee.mjs';
 import {sampleReplay} from '../engine/replay.mjs';
+import {initInventory,redeemMaintenance,debitMaintenance,inventoryConserved} from '../engine/inventory.mjs';
 const load=id=>JSON.parse(readFileSync(new URL('../nations/'+id+'/nation.json',import.meta.url),'utf8'));
 export function checks(a,b){
  const results=[];const check=(name,fn)=>{if(!fn())throw Error("failed: "+name);results.push(name);};const eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);const rejects=fn=>{try{fn();return false;}catch{return true;}};
@@ -34,6 +35,14 @@ export function checks(a,b){
  check("exact replay time and bounds",()=>{const m=simulate([a,b]);return sampleReplay(m,-1)===m.frames[0]&&sampleReplay(m,1e9)===m.frames.at(-1)&&m.frames.every(f=>sampleReplay(m,f.t)===f);});
  check("interpolation preserves snapshots and event state",()=>{const m=simulate([a,b]),before=JSON.stringify(m),f=m.frames[0],g=m.frames[1],s=sampleReplay(m,(f.t+g.t)/2),h=s.teams[0].hulls[0],x=f.teams[0].hulls[0],y=g.teams[0].hulls[0];return Math.abs(h.progress-(x.progress+y.progress)/2)<1e-9&&h.gate===x.gate&&h.supplies===x.supplies&&JSON.stringify(m)===before;});
  check("replay sampling handles nonuniform event frames",()=>{const m=simulate([a,b]);return m.frames.slice(1).every((f,i)=>{const a=m.frames[i],t=(a.t+f.t)/2;return sampleReplay(m,t).t===t;});});
+
+ check("bay boundary inclusive and overflow rejected",()=>{const h=a.hulls[1],base=hullLedger({...h,supplies:0}),stock=base.bayLimit-base.installedVolume;return hullLedger({...h,supplies:stock}).bayFree===0&&rejects(()=>hullLedger({...h,supplies:stock+1}));});
+ check("national limit cannot be bypassed by separate bays",()=>{const n=JSON.parse(JSON.stringify(a));for(const h of n.hulls){const l=hullLedger({...h,supplies:0});h.supplies=l.bayLimit-l.installedVolume;}return n.hulls.every(h=>hullLedger(h).bayFree===0)&&rejects(()=>validateNation(n));});
+ check("empty stock earns nothing",()=>{const h={role:"support",parts:[],...initInventory(0)};return !redeemMaintenance(h)&&h.service===0&&inventoryConserved(h);});
+ check("maintenance inventory conservation and no double spend",()=>{const h={role:"support",parts:["service"],...initInventory(1)};return redeemMaintenance(h)&&h.supplies===0&&h.service===1250&&!redeemMaintenance(h)&&debitMaintenance(h,800)===800&&debitMaintenance(h,800)===450&&debitMaintenance(h,1)===0&&inventoryConserved(h);});
+ check("corrupted ledger rejected by invariant",()=>!inventoryConserved({...initInventory(1),service:1}));
+ check("nonvacuous integrated maintenance consumption",()=>{const n=JSON.parse(JSON.stringify(a));n.hulls[0].parts=["hull","drive"];n.hulls[0].supplies=0;n.hulls[1].parts=["hull","drive","flow","flow"];n.hulls[1].supplies=1;const m=simulate([n,{...n,id:"mirror"}]);const h=m.frames.at(-1).teams[0].hulls[1];return m.events.some(e=>e.team===n.id&&e.event==="service supply used")&&h.usedSupplies===1&&h.serviceSpent>0&&m.frames.every(f=>f.teams.every(t=>t.hulls.every(inventoryConserved)));});
+ check("maintenance ablation changes sporting energy",()=>{const n=JSON.parse(JSON.stringify(a));n.hulls[0].parts=["hull","drive"];n.hulls[0].supplies=0;n.hulls[1].parts=["hull","drive","flow","flow"];n.hulls[1].supplies=1;const z=JSON.parse(JSON.stringify(n));z.hulls[1].supplies=0;const opponent={...n,id:"mirror"};const m=simulate([n,opponent]),k=simulate([z,opponent]);const x=m.frames.at(-1).teams[0].hulls[0],y=k.frames.at(-1).teams[0].hulls[0];return x.energy>y.energy&&x.progress===y.progress;});
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');

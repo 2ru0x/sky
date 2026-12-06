@@ -10,8 +10,8 @@ export function hullLedger(h){
  for(const p of h.parts){if(typeof p!=="string"||!Object.hasOwn(CATALOG,p))throw Error("unknown catalog part");const [i,e,v]=CATALOG[p];used.industry+=i;used.energy+=e;used.volume+=v;used.components++;}
  const supplies=Object.hasOwn(h,"supplies")?h.supplies:0;
  if(!Number.isSafeInteger(supplies)||supplies<0||supplies>BAY_LIMIT[h.role])throw Error("invalid supply count");
- const installedVolume=used.volume;
+ const installedVolume=used.volume;const installed={...used};
  for(const k of Object.keys(SUPPLY_COST))used[k]+=supplies*SUPPLY_COST[k];
  if(used.volume>BAY_LIMIT[h.role])throw Error("hull bay exceeded: "+h.id);
- return {used,installedVolume,supplies,bayLimit:BAY_LIMIT[h.role],bayFree:BAY_LIMIT[h.role]-used.volume};
+ return {used,installed,installedVolume,supplies,bayLimit:BAY_LIMIT[h.role],bayFree:BAY_LIMIT[h.role]-used.volume};
 }
