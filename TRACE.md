@@ -19,3 +19,8 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 - T1 GitHub CI success (47657419603).
 - Replaced indefinitely reusable maintenance benefit with debited finite integer credits, explicit stock and credit conservation, and per-tick invariant. Retained existing national and hull credit limits, exposed installed resource breakdown, and updated spectator accounting.
 - Added seven regressions including exact bay bounds, aggregate budget rejection, real exercised consumption path and ablation. CI pending at authoring. No physical packing, weapon systems, or geometry-derived aircraft performance. No external assets changed.
+
+## SKY-003 / T3 — generic cosmetic scene graph
+- T2 CI success (47657651238).
+- Added optional independent joint nodes, multiple mesh attachment, ordered local rotation/translation, nested transforms and strict reference validation. Legacy path retained. Viewer reports joint count and uses rest-pose extent for rigged submissions. No asset, texture, material or sporting rule changes.
+- Eight regression cases: shared nodes, nested composition, rest geometry/material, operation order, malformed rig rejection, nonmutation and referee independence. CI pending at authoring. Browser visual inspection and physical constraint solving not performed; rig is cosmetic only.

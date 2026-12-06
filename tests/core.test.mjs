@@ -43,6 +43,21 @@ export function checks(a,b){
  check("corrupted ledger rejected by invariant",()=>!inventoryConserved({...initInventory(1),service:1}));
  check("nonvacuous integrated maintenance consumption",()=>{const n=JSON.parse(JSON.stringify(a));n.hulls[0].parts=["hull","drive"];n.hulls[0].supplies=0;n.hulls[1].parts=["hull","drive","flow","flow"];n.hulls[1].supplies=1;const m=simulate([n,{...n,id:"mirror"}]);const h=m.frames.at(-1).teams[0].hulls[1];return m.events.some(e=>e.team===n.id&&e.event==="service supply used")&&h.usedSupplies===1&&h.serviceSpent>0&&m.frames.every(f=>f.teams.every(t=>t.hulls.every(inventoryConserved)));});
  check("maintenance ablation changes sporting energy",()=>{const n=JSON.parse(JSON.stringify(a));n.hulls[0].parts=["hull","drive"];n.hulls[0].supplies=0;n.hulls[1].parts=["hull","drive","flow","flow"];n.hulls[1].supplies=1;const z=JSON.parse(JSON.stringify(n));z.hulls[1].supplies=0;const opponent={...n,id:"mirror"};const m=simulate([n,opponent]),k=simulate([z,opponent]);const x=m.frames.at(-1).teams[0].hulls[0],y=k.frames.at(-1).teams[0].hulls[0];return x.energy>y.energy&&x.progress===y.progress;});
+
+ const mesh=(id,joint,pivot=[0,0,0])=>({id,parent:null,joint,pivot,vertices:[[0,0,0],[1,0,0],[0,1,0]],triangles:[[0,1,2]],material:"body"});
+ const rotation={type:"rotate",channel:"decorative",axis:[0,0,1],range:[0,90]};
+ const translation={type:"translate",channel:"decorative",axis:[1,0,0],range:[0,2]};
+ const joint=(id,parent,pivot,motions)=>({id,parent,pivot,motions});
+ const rig={displayName:"Generic display rig",rig:{joints:[joint("root",null,[0,0,0],[rotation]),joint("nested","root",[1,0,0],[translation])]},parts:[mesh("one","root"),mesh("two","root",[1,0,0]),mesh("three","nested")]};
+ const near=(a,b)=>a.every((x,i)=>Math.abs(x-b[i])<1e-8);
+ check("independent rig accepts many meshes per joint",()=>{validateVisual(rig);const p=poseVisual(rig,{decorative:1});return near(p[0].vertices[1],[0,1,0])&&near(p[1].vertices[0],[0,1,0]);});
+ check("nested joint composes local translation and rotation",()=>near(poseVisual(rig,{decorative:1})[2].vertices[0],[0,3,0]));
+ check("zero pose preserves authored geometry and material",()=>{const p=poseVisual(rig,{decorative:0});return near(p[0].vertices[0],[0,0,0])&&near(p[1].vertices[0],[1,0,0])&&near(p[2].vertices[0],[1,0,0])&&p.every((m,i)=>m.material===rig.parts[i].material&&eq(m.triangles,rig.parts[i].triangles));});
+ check("compound operation order is explicit",()=>{const v={displayName:"ordered",rig:{joints:[joint("root",null,[0,0,0],[translation,rotation])]},parts:[mesh("one","root")]};validateVisual(v);return near(poseVisual(v,{decorative:1})[0].vertices[0],[0,2,0]);});
+ check("independent joint rejects cycle and unknown reference",()=>{const v=JSON.parse(JSON.stringify(rig));v.rig.joints[0].parent="nested";const w=JSON.parse(JSON.stringify(rig));w.parts[0].joint="unknown";return rejects(()=>validateVisual(v))&&rejects(()=>validateVisual(w));});
+ check("rig rejects ambiguous attachment and invalid motion",()=>{const v=JSON.parse(JSON.stringify(rig));v.parts[0].binding={channel:"door",axis:[1,0,0],range:[0,1]};const w=JSON.parse(JSON.stringify(rig));w.rig.joints[0].motions[0].channel="unknown";return rejects(()=>validateVisual(v))&&rejects(()=>validateVisual(w));});
+ check("rig evaluation nonmutating and repeatable",()=>{const old=JSON.stringify(rig);return eq(poseVisual(rig,{decorative:.5}),poseVisual(rig,{decorative:.5}))&&JSON.stringify(rig)===old;});
+ check("rig integration with nation and referee",()=>{const n=JSON.parse(JSON.stringify(a));n.hulls[0].visual=rig;return eq(validateNation(n),validateNation(a))&&eq(simulate([n,b]),simulate([a,b]));});
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');
