@@ -63,3 +63,6 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 ## SKY-ENV / T1 — cosmetic sky and sea shader
 - SKY-MAT T2 CI success (47661646639). Replaced spectator's flat gradient with separate WebGL sky/cloud and water reflection shader, fixed illustrative horizon, time-driven water normals, haze and explicit gradient fallback. Background samples replay time and weather only, without changes to rules, geometry or model materials. Bounded background fill resolution.
 - Added Chromium shader-path, animated sky/sea, deterministic repeat and screenshot checks. CI pending at authoring. No actual terrain, unified model lighting, mobile benchmark or aesthetic acceptance claimed.
+
+## SKY-ENV / T2 — visual review and shared illumination
+- T1 CI success (47662062194); actual screenshots downloaded and inspected (15993391685). Flat elongated clouds and repetitive water bands observed. Revised decorative cloud layers, water filtering and shared atmosphere lighting, with modest visual distance haze. Preserved all model and referee files. Added same-time comparison artifact and weather-dependent mesh color / silhouette regression. CI pending; T2 render review and device performance not yet confirmed.

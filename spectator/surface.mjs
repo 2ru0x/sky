@@ -1,3 +1,4 @@
+import {ATMOSPHERE_GLSL,atmosphereCover} from './atmosphere.mjs';
 // Shared cosmetic surface standard based on Material Lab V2; no geometry or simulation effects.
 const finish=(base,rough,metal,wear,detail,skin=1)=>({base,rough,metal,wear,detail,skin});
 export const SURFACES=Object.freeze({
@@ -16,11 +17,12 @@ const SURFACE_VS=`attribute vec3 position,local,normal,localNormal;varying vec3 
 void main(){p=local;n=normal;ln=localNormal;gl_Position=vec4(position,1.);}`;
 const SURFACE_FS=`precision highp float;
 varying vec3 p,n,ln;
-uniform vec3 base;uniform float rough,metal,wear,detail,skin,fabric,alpha;
+uniform vec3 base;uniform float rough,metal,wear,detail,skin,fabric,alpha,ambientCover,airVeil;
+${ATMOSPHERE_GLSL}
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fb(vec2 p){return .55*noise2(p)+.27*noise2(p*2.07)+.12*noise2(p*4.11)+.06*noise2(p*8.3);}
-vec3 sky(vec3 r){float t=smoothstep(-.45,.8,r.y);return mix(vec3(.13,.15,.14),vec3(.65,.76,.89),t)+pow(max(0.,dot(r,normalize(vec3(-.35,.8,.4)))),5.)*vec3(.26,.25,.2);}
+vec3 sky(vec3 r){return pow(max(atmosphereColor(r,ambientCover),vec3(0.)),vec3(2.2));}
 vec4 finishSample(vec2 q){
  float pix=max(length(dFdx(q)),length(dFdy(q))),vis=1.-smoothstep(.025,.14,pix);
  float panelVis=1.-smoothstep(.20,.70,pix),grainVis=1.-smoothstep(.012,.045,pix),fineVis=1.-smoothstep(.002,.012,pix);
@@ -53,18 +55,18 @@ void main(){
  vec3 C=mix(base*v.x,vec3(.59,.61,.59),chip);
  float R=mix(v.y,.38,chip),M=mix(metal,1.,chip);
  M*=1.-metal*wear*clamp(1.-v.x,0.,.35)*.8;
- vec3 V=vec3(0.,0.,1.),L=normalize(vec3(-.4,.8,.66));if(dot(N,V)<0.)N=-N;
+ vec3 V=vec3(0.,0.,1.),L=sunDirection();if(dot(N,V)<0.)N=-N;
  float nl=max(dot(N,L),0.),nv=max(dot(N,V),.001);vec3 H=normalize(V+L);
  float nh=max(dot(N,H),0.),vh=max(dot(V,H),0.),rr=R*R,a2=rr*rr;
  float D=a2/(3.14159*pow(nh*nh*(a2-1.)+1.,2.)),k=pow(R+1.,2.)/8.;
  float G=nl/(nl*(1.-k)+k)*nv/(nv*(1.-k)+k);
  vec3 F0=mix(vec3(.04),C,M),F=F0+(1.-F0)*pow(1.-vh,5.),spec=D*G*F/max(4.*nl*nv,.001);
- vec3 light=vec3(1.,.98,.91),reflection=mix(sky(reflect(-V,N)),vec3(.32,.35,.35),R*R*.75),fres=F0+(1.-F0)*pow(1.-nv,5.);
+ vec3 light=directColor(ambientCover)*directStrength(ambientCover),reflection=mix(sky(reflect(-V,N)),vec3(.32,.35,.35),R*R*.75),fres=F0+(1.-F0)*pow(1.-nv,5.);
  float reflectGain=mix(1.02,.85,fabric);
  vec3 col=C*(1.-M)*(sky(N)*.58+light*nl*.67)+spec*light*nl*1.06+reflection*fres*(reflectGain-.22*R);
  // Soft highlight shoulder, leaving midtones largely intact instead of hard clipping.
  col=max(col,0.);col=col/(1.+.18*max(col-vec3(.55),vec3(0.)));
- gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(.4545)),alpha);
+ gl_FragColor=vec4(mix(pow(clamp(col,0.,1.),vec3(.4545)),horizonColor(ambientCover),airVeil),alpha);
 }`;
 let surfaceGPU;
 function getSurfaceGPU(){
@@ -74,17 +76,18 @@ function getSurfaceGPU(){
   if(!gl||!gl.getExtension('OES_standard_derivatives'))return surfaceGPU=null;
   const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;};
   const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,SURFACE_VS));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,'#extension GL_OES_standard_derivatives : enable\n'+SURFACE_FS));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  const attrs={},uniforms={};for(const k of ['position','local','normal','localNormal'])attrs[k]=gl.getAttribLocation(program,k);for(const k of ['base','rough','metal','wear','detail','skin','fabric','alpha'])uniforms[k]=gl.getUniformLocation(program,k);
+  const attrs={},uniforms={};for(const k of ['position','local','normal','localNormal'])attrs[k]=gl.getAttribLocation(program,k);for(const k of ['base','rough','metal','wear','detail','skin','fabric','alpha','ambientCover','airVeil'])uniforms[k]=gl.getUniformLocation(program,k);
   return surfaceGPU={canvas,gl,program,attrs,uniforms,buffer:gl.createBuffer()};
  }catch(e){console.warn('Surface renderer fallback:',e.message);return surfaceGPU=null;}
 }
-export function drawSurface(ctx,groups,cx,cy,scale){
+export function drawSurface(ctx,groups,cx,cy,scale,lighting={}){
  const gpu=getSurfaceGPU();if(!gpu)return false;
  const {canvas,gl,program,attrs,uniforms,buffer}=gpu,w=ctx.canvas.width,h=ctx.canvas.height;
  if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
  let min=Infinity,max=-Infinity;for(const g of groups)for(const v of g.data){min=Math.min(min,v[0][2]);max=Math.max(max,v[0][2]);}
  if(!Number.isFinite(min))return true;
  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ gl.uniform1f(uniforms.ambientCover,atmosphereCover(lighting.weather??0));gl.uniform1f(uniforms.airVeil,Math.min(.28,Math.max(0,lighting.veil??0)));
  for(const [i,k] of ['position','local','normal','localNormal'].entries()){gl.enableVertexAttribArray(attrs[k]);gl.vertexAttribPointer(attrs[k],3,gl.FLOAT,false,48,i*12);}
  for(const g of groups){
   const arr=new Float32Array(g.data.length*12);let i=0;

@@ -7,10 +7,12 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve,sep,extname} from 'node:path';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const fixture=JSON.parse(await readFile(resolve(root,'nations/arken/nation.json'),'utf8'));
+const beforeEnv=execFileSync('git',['show','c4f1e98d13dc05a0d645b523621e9bd392f2ef3c:spectator/environment.mjs'],{encoding:'utf8',cwd:root});
 const beforeSurface=execFileSync('git',['show','d9504b6422b80debd205e5dfa9e48e67b503399f:spectator/surface.mjs'],{encoding:'utf8',cwd:root});
 const beforeRender=execFileSync('git',['show','d9504b6422b80debd205e5dfa9e48e67b503399f:spectator/render.mjs'],{encoding:'utf8',cwd:root}).replace("'./surface.mjs'","'./surface-before.mjs'");
 const server=createServer(async(req,res)=>{
  try{
+  if(req.url==='/spectator/environment-before.mjs'){res.setHeader('Content-Type','text/javascript');res.end(beforeEnv);return;}
   if(req.url==='/spectator/surface-before.mjs'||req.url==='/spectator/render-before.mjs'){res.setHeader('Content-Type','text/javascript');res.end(req.url.includes('surface-before')?beforeSurface:beforeRender);return;}
   const p=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
   if(!p.startsWith(root.endsWith(sep)?root:root+sep))throw Error('outside root');
@@ -57,11 +59,20 @@ try{
     const get=(t,w)=>{drawEnvironment(ctx,640,360,t,w);return ctx.getImageData(0,0,640,360).data.slice();};
     const a=get(0,.2),b=get(24,.2),d=get(0,.2);let changedSky=0,changedSea=0,repeatDiff=0;
     for(let i=0;i<a.length;i+=4){if(a[i]!==d[i]||a[i+1]!==d[i+1]||a[i+2]!==d[i+2])repeatDiff++;if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>5){if(i/4/640<180)changedSky++;else if(i/4/640>260)changedSea++;}}
-    return {changedSky,changedSea,repeatDiff,renderer:c.dataset.environmentRenderer,photo:c.toDataURL('image/png').split(',')[1]};
+    const before=(await import('/spectator/environment-before.mjs')).drawEnvironment;
+    const panel=document.createElement('canvas');panel.width=640;panel.height=720;const g=panel.getContext('2d');
+    before(ctx,640,360,0,.2);g.drawImage(c,0,0);get(0,.2);g.drawImage(c,0,360);
+    return {changedSky,changedSea,repeatDiff,renderer:c.dataset.environmentRenderer,photo:c.toDataURL('image/png').split(',')[1],comparison:panel.toDataURL('image/png').split(',')[1]};
    });
    assert.equal(envAudit.renderer,'webgl');assert.equal(envAudit.repeatDiff,0);assert.ok(envAudit.changedSky>100);assert.ok(envAudit.changedSea>100);
    await mkdir(resolve(root,'dist/environment-audit'),{recursive:true});
    await writeFile(resolve(root,'dist/environment-audit/seascape.png'),Buffer.from(envAudit.photo,'base64'));
+   await writeFile(resolve(root,'dist/environment-audit/before-after.png'),Buffer.from(envAudit.comparison,'base64'));
+   const lighting=await page.evaluate(async visual=>{
+    const {drawVisual}=await import('/spectator/render.mjs');const c=document.createElement('canvas');c.width=640;c.height=360;const ctx=c.getContext('2d');
+    const render=w=>{ctx.clearRect(0,0,640,360);drawVisual(ctx,visual,{phase:'course'},320,180,92,.4,.48,{weather:w});return ctx.getImageData(0,0,640,360).data.slice();};
+    const a=render(0),b=render(1);let changed=0,mask=0;for(let i=0;i<a.length;i+=4){if((a[i+3]>127)!==(b[i+3]>127))mask++;if(a[i+3]>127&&Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>5)changed++;}return {changed,mask};
+   },fixture.hulls[0].visual);assert.ok(lighting.changed>100);assert.equal(lighting.mask,0);
    await page.locator('#scene').screenshot({path:resolve(root,'dist/environment-audit/spectator.png')});
    console.log('environment audit '+JSON.stringify({changedSky:envAudit.changedSky,changedSea:envAudit.changedSea,repeatDiff:envAudit.repeatDiff}));
    const audit=await page.evaluate(async visual=>{
