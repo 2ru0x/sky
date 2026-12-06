@@ -19,15 +19,15 @@ export function simulate(nations,{seed=1729,swap=false}={}){
    h.integrity=clamp(h.integrity-Math.max(0,Math.abs(weather)-.68-.08*count("brace")-.04*count("flow"))*.065-(h.energy===0?.13:0),0,100);
    h.retired=h.integrity===0;
    const event=e=>events.push({t,team:team.id,hull:h.id,event:e});
-   if(h.retired){event("retired");continue;}
+   if(h.retired){h.speed=0;h.phase="retired";event("retired");continue;}
    if(h.gate<3&&h.progress>=gates[h.gate]){h.gate++;event("gate "+h.gate);}
    if(h.role==="support"&&h.progress===100){if(h.supplies>0){h.supplies--;h.service+=1+count("service")*.25+count("cabin")*.1;event("service supply used");}h.progress=0;h.gate=0;event("service circuit");}
-   if(h.role==="flagship"&&h.progress>=99.7&&h.gate===3&&h.speed<=.55){h.docked=true;event("docked");}
+   if(h.role==="flagship"&&h.progress===100&&h.gate===3&&h.speed<=.55){h.docked=true;h.speed=0;h.phase="docked";event("docked");}
   }}
   const a=teams[0].hulls.find(h=>h.role==="flagship"),b=teams[1].hulls.find(h=>h.role==="flagship");
   const aw=a.docked||b.retired,bw=b.docked||a.retired;
   if(aw&&bw)verdict={winner:null,reason:"simultaneous",t};else if(aw||bw)verdict={winner:teams[aw?0:1].id,reason:teams[aw?0:1].hulls.find(h=>h.role==="flagship").docked?"docking":"retirement",t};else if(t===2100)verdict={winner:null,reason:"timeout",t};
-  if(t%5===0||verdict)save(t,weather);if(verdict)break;
+  if(t%5===0||verdict||events.at(-1)?.t===t)save(t,weather);if(verdict)break;
  }
  return {version:2,seed,swap,teams:teams.map(({id,name,used,side})=>({id,name,used,side})),verdict,frames,events};
 }

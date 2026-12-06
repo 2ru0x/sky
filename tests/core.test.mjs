@@ -3,6 +3,7 @@ import {BUDGET,hullLedger} from '../engine/catalog.mjs';
 import {validateVisual,poseVisual} from '../sdk/visual.mjs';
 import {validateNation,parseNation} from '../sdk/validate.mjs';
 import {simulate} from '../engine/referee.mjs';
+import {sampleReplay} from '../engine/replay.mjs';
 const load=id=>JSON.parse(readFileSync(new URL('../nations/'+id+'/nation.json',import.meta.url),'utf8'));
 export function checks(a,b){
  const results=[];const check=(name,fn)=>{if(!fn())throw Error("failed: "+name);results.push(name);};const eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);const rejects=fn=>{try{fn();return false;}catch{return true;}};
@@ -27,6 +28,12 @@ export function checks(a,b){
  check("national ledger includes stock",()=>{const c=JSON.parse(JSON.stringify(a));c.hulls[1].supplies++;const x=validateNation(a),y=validateNation(c);return y.industry===x.industry+1&&y.volume===x.volume+1;});
  check("legacy missing stock is zero",()=>{const h={...a.hulls[1]};delete h.supplies;return hullLedger(h).supplies===0;});
  check("stock finite in replay",()=>{const m=simulate([a,b]);return m.frames.every(f=>f.teams.every(t=>t.hulls.every(h=>Number.isInteger(h.supplies)&&h.supplies>=0)))&&m.events.filter(e=>e.event==="service supply used").every(e=>e.t>0);});
+
+ check("terminal state is stationary and exact",()=>{const m=simulate([a,b]);return m.frames.every(f=>f.teams.every(t=>t.hulls.every(h=>(!h.docked||h.progress===100&&h.speed===0&&h.phase==="docked")&&(!h.retired||h.speed===0&&h.phase==="retired"))));});
+ check("every discrete event has a snapshot",()=>{const m=simulate([a,b]);const times=new Set(m.frames.map(f=>f.t));return m.events.every(e=>times.has(e.t))&&m.frames.every((f,i)=>i===0||f.t>m.frames[i-1].t);});
+ check("exact replay time and bounds",()=>{const m=simulate([a,b]);return sampleReplay(m,-1)===m.frames[0]&&sampleReplay(m,1e9)===m.frames.at(-1)&&m.frames.every(f=>sampleReplay(m,f.t)===f);});
+ check("interpolation preserves snapshots and event state",()=>{const m=simulate([a,b]),before=JSON.stringify(m),f=m.frames[0],g=m.frames[1],s=sampleReplay(m,(f.t+g.t)/2),h=s.teams[0].hulls[0],x=f.teams[0].hulls[0],y=g.teams[0].hulls[0];return Math.abs(h.progress-(x.progress+y.progress)/2)<1e-9&&h.gate===x.gate&&h.supplies===x.supplies&&JSON.stringify(m)===before;});
+ check("replay sampling handles nonuniform event frames",()=>{const m=simulate([a,b]);return m.frames.slice(1).every((f,i)=>{const a=m.frames[i],t=(a.t+f.t)/2;return sampleReplay(m,t).t===t;});});
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');

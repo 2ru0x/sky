@@ -9,3 +9,8 @@ Local prototype: 8 tests, browser smoke test previously reported. Both remote at
 
 ## SKY-002 / T1 — shared inventory ledger
 Added dimensionless hull bay limits and finite maintenance supplies, included in national resource validation. Support circuit credit requires stock consumption; spectator reports stock and bay usage. Updated fixtures, SDK and rules. Existing role limits and geometry independence retained. Six regression cases added; actual CI result to be checked. No real weapon/ammunition model.
+
+## SKY-003 / T1 — simulation/replay coherence
+- Scope: neutral fictional league, no real flight dynamics or weapon-related engineering. Visual geometry and texture untouched.
+- Exact terminal position and stationary state; snapshot every discrete event; sample replay by timestamp instead of frame index. Interpolate continuous display fields only; do not interpolate across resets or terminal flags.
+- Added five regression tests. Node and build execution must be confirmed by CI. Known limits: scalar synthetic route, support circuit reset still explicit, no real-world geometry-derived performance, no browser execution verification.
