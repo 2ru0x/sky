@@ -3,6 +3,7 @@ import {clamp} from '../sdk/visual.mjs';
 import {initInventory,redeemMaintenance,debitMaintenance,inventoryConserved} from './inventory.mjs';
 import {sportPolicy,chooseSportAction} from './policy.mjs';
 import {newInspection,inspectionStep,inspectionValid} from './inspection.mjs';
+import {assessExhibition} from './exhibition.mjs';
 export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true}={}){
  if(typeof inspectionFaults!=="boolean"||!Array.isArray(nations)||nations.length!==2||nations[0].id===nations[1].id||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw Error("invalid match");
  const teams=nations.map((n,i)=>({id:n.id,name:n.name,used:validateNation(n),side:swap?1-i:i,hulls:n.hulls.map(h=>({id:h.id,name:h.name,role:h.role,parts:h.parts,...initInventory(h.supplies??0),progress:0,energy:100,integrity:100,speed:0,gate:0,inspection:newInspection(),docked:false,retired:false,phase:"course",policy:sportPolicy(h),action:"course",pendingService:false,preference:n.preference}))}));
@@ -59,5 +60,5 @@ export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true}={}
   if(aw&&bw)verdict={winner:null,reason:"simultaneous",t};else if(aw||bw)verdict={winner:teams[aw?0:1].id,reason:teams[aw?0:1].hulls.find(h=>h.role==="flagship").docked?"docking":"retirement",t};else if(t===2100)verdict={winner:null,reason:"timeout",t};
   if(t%5===0||verdict||events.at(-1)?.t===t)save(t,weather);if(verdict)break;
  }
- return {version:2,seed,swap,inspectionFaults,teams:teams.map(({id,name,used,side})=>({id,name,used,side})),verdict,frames,events};
+ return {version:2,seed,swap,inspectionFaults,exhibitions:nations.map(n=>({id:n.id,...assessExhibition(n.research)})),teams:teams.map(({id,name,used,side})=>({id,name,used,side})),verdict,frames,events};
 }

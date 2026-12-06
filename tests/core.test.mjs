@@ -4,6 +4,7 @@ import {validateVisual,poseVisual} from '../sdk/visual.mjs';
 import {validateNation,parseNation} from '../sdk/validate.mjs';
 import {simulate} from '../engine/referee.mjs';
 import {sampleReplay} from '../engine/replay.mjs';
+import {exhibitionResearch,assessExhibition,EXHIBITION_TRACKS} from '../engine/exhibition.mjs';
 import {newInspection,inspectionStep,inspectionValid} from '../engine/inspection.mjs';
 import {chooseSportAction,validateSportPolicy} from '../engine/policy.mjs';
 import {initInventory,redeemMaintenance,debitMaintenance,inventoryConserved} from '../engine/inventory.mjs';
@@ -86,6 +87,16 @@ export function checks(a,b){
  check("integrated inspection failure and recovery appear in replay",()=>{const m=simulate([a,b]);const e=m.events.find(e=>e.event==="inspection reader offline");if(!e)return false;const f=m.frames.find(f=>f.t===e.t),h=f.teams.find(t=>t.id===e.team).hulls.find(h=>h.id===e.hull);const recovered=m.events.find(x=>x.team===e.team&&x.hull===e.hull&&x.event==="inspection reader recovered"&&x.t===e.t+3);return h.inspection.stamp.status==="blocked"&&!!recovered&&m.frames.every(f=>f.teams.every(t=>t.hulls.every(h=>inspectionValid(h.inspection))));});
  check("inspection ablation changes actual finish time",()=>{const n={...a,hulls:a.hulls.filter(h=>h.role==="flagship")},m={...n,id:"mirror"};const x=simulate([n,m]),y=simulate([n,m],{inspectionFaults:false});return x.verdict.t===y.verdict.t+3&&x.verdict.winner===null&&y.verdict.winner===null&&x.events.some(e=>e.event==="inspection approved 4");});
  check("inspection flags remain discrete during replay",()=>{const m=simulate([a,b]);const e=m.events.find(e=>e.event==="inspection reader offline"),s=sampleReplay(m,e.t-.5);return s.teams.find(t=>t.id===e.team).hulls.find(h=>h.id===e.hull).inspection.stamp.status==="ready";});
+
+ check("research validates exact civic schema",()=>[null,[],{archive:-1},{archive:3},{archive:1.5},{language:"2"},{unknown:1}].every(r=>rejects(()=>exhibitionResearch(r))));
+ check("research sequential tiers produce distinct deliverables",()=>{const r=exhibitionResearch({archive:2});return r.industry===10&&eq(r.outputs,["catalog","provenance"])&&exhibitionResearch({archive:1}).industry===4;});
+ check("legacy manifests have zero civic investment",()=>exhibitionResearch(undefined).industry===0&&assessExhibition(undefined).assessments.every(x=>x.met.length===0));
+ check("research charges shared industry budget exactly once",()=>{const n={...a,research:{archive:1}},x=validateNation(a),y=validateNation(n);return y.industry===x.industry+4&&Object.keys(x).filter(k=>k!=="industry").every(k=>x[k]===y[k]);});
+ check("research cannot bypass national budget",()=>rejects(()=>validateNation({...a,research:{archive:2,language:2,access:2}})));
+ check("civic research ablation changes only civic evaluation and accounting",()=>{const x=simulate([a,b]),y=simulate([{...a,research:{language:1}},b]);return eq(x.verdict,y.verdict)&&eq(x.frames,y.frames)&&eq(x.events,y.events)&&y.exhibitions[0].assessments.find(q=>q.audience==="visitors").met.includes("translation")&&x.exhibitions[0].assessments.find(q=>q.audience==="visitors").met.length===0;});
+ check("each civic specialty has a different audience advantage at equal cost",()=>{const cases=[["archive","historians"],["language","visitors"],["access","accessibility"]];return cases.every(([track,audience])=>{const own=assessExhibition({[track]:2});return cases.filter(([k])=>k!==track).every(([k])=>{const rival=assessExhibition({[k]:2});return own.industry===rival.industry&&own.assessments.find(x=>x.audience===audience).met.length>rival.assessments.find(x=>x.audience===audience).met.length;});});});
+ check("exhaustive civic portfolios have no universally dominating same-cost portfolio",()=>{const plans=[];for(let a=0;a<=2;a++)for(let l=0;l<=2;l++)for(let c=0;c<=2;c++)plans.push(assessExhibition({archive:a,language:l,access:c}));const dominates=(x,y)=>x.assessments.every((a,i)=>a.met.length>=y.assessments[i].met.length)&&x.assessments.some((a,i)=>a.met.length>y.assessments[i].met.length);return plans.length===27&&plans.every(p=>{const rivals=plans.filter(q=>q.industry===p.industry&&q!==p);return !rivals.length||!rivals.every(q=>dominates(p,q));});});
+ check("research evaluation accounts for all audience requests",()=>{const x=assessExhibition({archive:2,language:2,access:2});return x.outputs.length===Object.keys(EXHIBITION_TRACKS).length*2&&x.assessments.every(q=>q.met.length===3&&q.unmet.length===0);});
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');
