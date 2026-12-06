@@ -105,6 +105,8 @@ export function checks(a,b){
  check("all final replay inventories and approvals consistent",()=>{const m=simulate([a,b]);return m.frames.every(f=>f.teams.every(t=>t.hulls.every(h=>inventoryConserved(h)&&inspectionValid(h.inspection)&&h.gate===Math.min(3,h.inspection.approved))));});
 
  check("UTF-8 byte ceiling applies to direct parser",()=>{const n=JSON.stringify(a);return rejects(()=>parseNation(n+"가".repeat(8000001)));});
+ 
+ check("explicit cosmetic finishes accepted without budget changes",()=>{const n=JSON.parse(JSON.stringify(a));for(const slot of ["olive","aluminium","graphite","blue-grey","fabric"]){n.hulls[0].visual.parts[0].material=slot;if(!eq(validateNation(n),validateNation(a))||!eq(simulate([n,b]),simulate([a,b])))return false;}return true;});
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');

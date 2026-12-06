@@ -6,3 +6,5 @@ A fictional airship design league, not a realistic combat or aircraft engineerin
 
 ## Independent exhibition submission
 `npm run sdk:check -- path/to/nation.json` validates a UTF-8 submission. `npm run sdk:pack` creates the independent validator package under dist/sdk; `npm run sdk:test` tests its extracted contents on Linux. CI publishes the archive as independent-exhibition-sdk. The package excludes nation fixtures and the simulator; only validation, rules and a neutral schema placeholder are included.
+
+Shared surface standard: Material Lab V2-derived procedural WebGL shading on authored meshes, with a flat fallback. See sdk/README.md and docs/SURFACE-STANDARD.md.

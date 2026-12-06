@@ -18,13 +18,14 @@ const server=createServer(async(req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser;
 try{
- browser=await chromium.launch({headless:true});
+ browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  for(const [name,url] of [['standalone',pathToFileURL(resolve(root,'dist/index.html')).href],['modules','http://127.0.0.1:'+server.address().port+'/spectator/index.html']]){
   const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(url);
   await page.waitForFunction(()=>document.querySelector('#models').children.length>0&&document.querySelector('#clock').textContent.includes('/ 35:00'));
   assert.equal(await page.locator('#status').textContent(),'');
+  assert.equal(await page.locator('#model').getAttribute('data-surface-renderer'),'webgl');
   assert.ok(await page.locator('#scene').evaluate(c=>c.width>0&&c.getContext('2d').getImageData(0,0,1,1).data[3]===255));
   await page.locator('#flaps').check();
   await page.locator('#doors').check();

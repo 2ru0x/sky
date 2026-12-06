@@ -1,4 +1,6 @@
 export const MATERIALS={"body":{"rgb":[132,145,151],"roughness":0.75},"trim":{"rgb":[77,90,96],"roughness":0.55},"accent":{"rgb":[176,161,119],"roughness":0.7},"glass":{"rgb":[83,126,137],"roughness":0.28},"fabric":{"rgb":[154,147,127],"roughness":0.94},"dark":{"rgb":[49,55,59],"roughness":0.9}};
+// Explicit cosmetic finish slots; legacy semantic slots remain valid.
+Object.assign(MATERIALS,{olive:{rgb:[126,135,117],roughness:.54},aluminium:{rgb:[199,207,208],roughness:.34},graphite:{rgb:[101,111,114],roughness:.43},"blue-grey":{rgb:[143,160,170],roughness:.40}});
 export const LIMITS={"parts":256,"vertices":120000,"triangles":220000};
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const vec=(v)=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<=10000);

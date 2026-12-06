@@ -1,0 +1,6 @@
+# SKY surface standard — Material Lab V2 derived
+Reference: user-provided aircraft-material-lab-v2.html. Transfer surface appearance, not the laboratory's ellipsoid or its camera. Preserve submitted topology and articulation. Base finish values follow the requested increased aging and moderate reflection; fabric remains matte. Existing slots map to shared finishes; explicit olive/aluminium/graphite/blue-grey slots also available. Surface marks are decorative, not fabrication instructions.
+- Local coordinate triplanar mapping, independent from screen and world position.
+- Broad environment reflection, GGX-like highlights, roughness variation, oxidation/stains, muted panel seams, rivet marks, fine relief with derivative-based attenuation.
+- No real displacement, image UVs, patch/overlap toggle, laboratory environment UI or exact reference pixel parity yet. Fixed environment for current spectator. Flat fallback is not parity. No geometry simplification.
+- Acceptance: browser actually selects WebGL path; explicit slots pass common SDK; replay invariant under material changes; existing geometry files unchanged. Artistic review, mobile GPU performance and full lab feature parity remain open.

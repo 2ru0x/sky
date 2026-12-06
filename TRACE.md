@@ -52,3 +52,6 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 ## SKY-004 / T1 — independent exhibition SDK
 - T7 corrected CI success (47659708042), both Chromium entry points. Added isolated validator package, CLI with UTF-8 byte ceiling and SHA-256 report, neutral schema template, exact archive allowlist, extraction tests and CI artifact publication. Browser shares parser limit. No fixture/texture/model edits or simulator distribution in SDK.
 - Updated scope and distribution documentation. T5/T6 retained as separate non-engineering features; not treated as original engineering milestones. CI and artifact publication pending at authoring; external independent entry still absent.
+
+## SKY-MAT / T1 — shared procedural surface standard
+- T1 SDK CI success (47660058469). Transferred user Material Lab V2 visual vocabulary and tuned finish defaults to shared WebGL mesh renderer, preserving authored assets and common referee. Added explicit finish slots, object-local triplanar sampling, depth test and Canvas fallback. Added browser assertion for actual WebGL selection and core material independence check. CI pending. Not full laboratory parity; no art acceptance or mobile performance measured. SKY-004 T2 submission spec remains pending.
