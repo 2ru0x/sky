@@ -34,3 +34,7 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 - Eight additional regressions, including same-input priority ablation, early redemption, deterministic order independence and finite stock. CI pending at authoring; browser performance/visual review and competitive balance not verified.
 
 - First T4 CI failed because no-reset fixture exceeded existing bay limit (39 installed + 2 stock > 40). Corrected fixture to 1 stock; no budget relaxation or assertion weakening. Retest required.
+
+## SKY-003 / T5 — virtual exhibition function dependency
+- T4 corrected CI success (47658932629). Introduced independent virtual inspection reader/stamp states, dependency blocking, bounded recovery, once-only approvals and per-tick invariants. Referee checkpoint/final approval and replay/spectator status linked; immutable updates preserve prior frames. No nation assets/materials changed.
+- Eight regressions: dependency loss, restoration, duplicate prevention, invalid state, nonmutation, integrated event, no-interruption ablation, discrete replay. CI pending at authoring. Scope is nonphysical sporting administration; aircraft component failure, structural damage and flight dynamics are not implemented.

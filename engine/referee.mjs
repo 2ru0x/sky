@@ -2,9 +2,10 @@ import {validateNation} from '../sdk/validate.mjs';
 import {clamp} from '../sdk/visual.mjs';
 import {initInventory,redeemMaintenance,debitMaintenance,inventoryConserved} from './inventory.mjs';
 import {sportPolicy,chooseSportAction} from './policy.mjs';
-export function simulate(nations,{seed=1729,swap=false}={}){
- if(!Array.isArray(nations)||nations.length!==2||nations[0].id===nations[1].id||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw Error("invalid match");
- const teams=nations.map((n,i)=>({id:n.id,name:n.name,used:validateNation(n),side:swap?1-i:i,hulls:n.hulls.map(h=>({id:h.id,name:h.name,role:h.role,parts:h.parts,...initInventory(h.supplies??0),progress:0,energy:100,integrity:100,speed:0,gate:0,docked:false,retired:false,phase:"course",policy:sportPolicy(h),action:"course",pendingService:false,preference:n.preference}))}));
+import {newInspection,inspectionStep,inspectionValid} from './inspection.mjs';
+export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true}={}){
+ if(typeof inspectionFaults!=="boolean"||!Array.isArray(nations)||nations.length!==2||nations[0].id===nations[1].id||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw Error("invalid match");
+ const teams=nations.map((n,i)=>({id:n.id,name:n.name,used:validateNation(n),side:swap?1-i:i,hulls:n.hulls.map(h=>({id:h.id,name:h.name,role:h.role,parts:h.parts,...initInventory(h.supplies??0),progress:0,energy:100,integrity:100,speed:0,gate:0,inspection:newInspection(),docked:false,retired:false,phase:"course",policy:sportPolicy(h),action:"course",pendingService:false,preference:n.preference}))}));
  let r=seed>>>0;const rand=()=>{r=(Math.imul(r,1664525)+1013904223)>>>0;return r/4294967296;};
  const frames=[],events=[],gates=[22,49,76];let verdict;
  const save=(t,weather)=>frames.push({t,weather,teams:teams.map(team=>({id:team.id,side:team.side,hulls:team.hulls.map(h=>({...h}))}))});
@@ -41,15 +42,22 @@ export function simulate(nations,{seed=1729,swap=false}={}){
     h.integrity=clamp(h.integrity-Math.max(0,Math.abs(weather)-.68-.08*count("brace")-.04*count("flow"))*(action==="pause"?.015:.065)-(h.energy===0?.13:0),0,100);
     h.retired=h.integrity===0;
     if(h.retired){h.speed=0;h.phase="retired";h.action="retired";h.pendingService=false;event(h,"retired");continue;}
-    if(h.gate<3&&h.progress>=gates[h.gate]){h.gate++;if(h.role==="support")h.pendingService=true;event(h,"gate "+h.gate);}
-    if(h.progress===100&&h.gate===3&&h.speed<=.55){h.docked=true;h.speed=0;h.phase="docked";h.action="finished";h.pendingService=false;event(h,h.role==="flagship"?"docked":"support finished");}
+    // The independent virtual exhibition station grants checkpoint approval.
+    const request=h.gate<3&&h.progress>=gates[h.gate]?h.gate+1:h.gate===3&&h.progress===100&&h.speed<=.55&&h.inspection.approved===3?4:null;
+    const interrupt=inspectionFaults&&(request===2||request===4)&&h.inspection.pending===null;
+    const inspection=inspectionStep(h.inspection,request,interrupt);
+    h.inspection=inspection.state;
+    for(const e of inspection.events)event(h,e);
+    if(h.gate<3&&h.inspection.approved>h.gate){h.gate++;if(h.role==="support")h.pendingService=true;event(h,"gate "+h.gate);}
+    if(h.inspection.approved===4&&h.progress===100&&h.gate===3&&h.speed<=.55){h.docked=true;h.speed=0;h.phase="docked";h.action="finished";h.pendingService=false;event(h,h.role==="flagship"?"docked":"support finished");}
    }
   }
+  if(!teams.every(team=>team.hulls.every(h=>inspectionValid(h.inspection))))throw Error("inspection invariant failure");
   if(!teams.every(team=>team.hulls.every(inventoryConserved)))throw Error("inventory conservation failure");
   const a=teams[0].hulls.find(h=>h.role==="flagship"),b=teams[1].hulls.find(h=>h.role==="flagship");
   const aw=a.docked||b.retired,bw=b.docked||a.retired;
   if(aw&&bw)verdict={winner:null,reason:"simultaneous",t};else if(aw||bw)verdict={winner:teams[aw?0:1].id,reason:teams[aw?0:1].hulls.find(h=>h.role==="flagship").docked?"docking":"retirement",t};else if(t===2100)verdict={winner:null,reason:"timeout",t};
   if(t%5===0||verdict||events.at(-1)?.t===t)save(t,weather);if(verdict)break;
  }
- return {version:2,seed,swap,teams:teams.map(({id,name,used,side})=>({id,name,used,side})),verdict,frames,events};
+ return {version:2,seed,swap,inspectionFaults,teams:teams.map(({id,name,used,side})=>({id,name,used,side})),verdict,frames,events};
 }

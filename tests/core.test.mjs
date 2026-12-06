@@ -4,6 +4,7 @@ import {validateVisual,poseVisual} from '../sdk/visual.mjs';
 import {validateNation,parseNation} from '../sdk/validate.mjs';
 import {simulate} from '../engine/referee.mjs';
 import {sampleReplay} from '../engine/replay.mjs';
+import {newInspection,inspectionStep,inspectionValid} from '../engine/inspection.mjs';
 import {chooseSportAction,validateSportPolicy} from '../engine/policy.mjs';
 import {initInventory,redeemMaintenance,debitMaintenance,inventoryConserved} from '../engine/inventory.mjs';
 const load=id=>JSON.parse(readFileSync(new URL('../nations/'+id+'/nation.json',import.meta.url),'utf8'));
@@ -76,6 +77,15 @@ export function checks(a,b){
  check("pause action is conditional, not an unconditional stat",()=>{const h={role:"flagship",policy:["pause","course"],energy:100,progress:20};return chooseSportAction(h,1)==="pause"&&chooseSportAction(h,.2)==="course"&&chooseSportAction({...h,progress:98},1)==="course";});
  check("hull input order does not affect simulation states",()=>{const n={...configured,hulls:[...configured.hulls].reverse()},opponent={...sport,id:"mirror"},x=simulate([configured,opponent]),y=simulate([n,opponent]);const normalized=m=>m.frames.map(f=>f.teams[0].hulls.slice().sort((a,b)=>a.id.localeCompare(b.id)));return eq(x.verdict,y.verdict)&&eq(normalized(x),normalized(y));});
  check("policy changes remain budget independent",()=>eq(validateNation(configured),validateNation(control)));
+
+ check("independent reader failure blocks dependent stamp",()=>{const x=inspectionStep(newInspection(),1,true);return x.state.reader.status==="offline"&&x.state.stamp.status==="blocked"&&x.state.approved===0&&x.state.pending===1&&inspectionValid(x.state);});
+ check("recovery restores function and approves pending request once",()=>{let x=inspectionStep(newInspection(),1,true).state;for(let i=0;i<2;i++){x=inspectionStep(x,1,true).state;if(x.approved!==0)return false;}const r=inspectionStep(x,1,true),again=inspectionStep(r.state,1,true);return r.state.approved===1&&r.state.stamp.status==="ready"&&r.events.includes("inspection reader recovered")&&again.events.length===0&&inspectionValid(again.state);});
+ check("inspection cannot skip or duplicate approvals",()=>{const x=inspectionStep(newInspection(),2,true);return x.state.approved===0&&x.events.length===0&&inspectionValid(x.state);});
+ check("inspection rejects inconsistent dependency state",()=>!inspectionValid({...newInspection(),stamp:{status:"blocked"}}));
+ check("inspection is nonmutating",()=>{const x=newInspection(),before=JSON.stringify(x);inspectionStep(x,1,true);return JSON.stringify(x)===before;});
+ check("integrated inspection failure and recovery appear in replay",()=>{const m=simulate([a,b]);const e=m.events.find(e=>e.event==="inspection reader offline");if(!e)return false;const f=m.frames.find(f=>f.t===e.t),h=f.teams.find(t=>t.id===e.team).hulls.find(h=>h.id===e.hull);const recovered=m.events.find(x=>x.team===e.team&&x.hull===e.hull&&x.event==="inspection reader recovered"&&x.t===e.t+3);return h.inspection.stamp.status==="blocked"&&!!recovered&&m.frames.every(f=>f.teams.every(t=>t.hulls.every(h=>inspectionValid(h.inspection))));});
+ check("inspection ablation changes actual finish time",()=>{const n={...a,hulls:a.hulls.filter(h=>h.role==="flagship")},m={...n,id:"mirror"};const x=simulate([n,m]),y=simulate([n,m],{inspectionFaults:false});return x.verdict.t===y.verdict.t+3&&x.verdict.winner===null&&y.verdict.winner===null&&x.events.some(e=>e.event==="inspection approved 4");});
+ check("inspection flags remain discrete during replay",()=>{const m=simulate([a,b]);const e=m.events.find(e=>e.event==="inspection reader offline"),s=sampleReplay(m,e.t-.5);return s.teams.find(t=>t.id===e.team).hulls.find(h=>h.id===e.hull).inspection.stamp.status==="ready";});
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');
