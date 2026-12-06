@@ -65,3 +65,12 @@ export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true}={}
  }
  return {version:2,seed,swap,inspectionFaults,exhibitions:nations.map(n=>({id:n.id,...assessExhibition(n.research)})),teams:teams.map(({id,name,used,side})=>({id,name,used,side})),verdict,frames,events};
 }
+
+// A first round is the existing two-leg, same-seed, swapped-end format.
+// Each leg is independently adjudicated; report the tally without a new tie-break rule.
+export function simulateRound(nations,{seed=1729,inspectionFaults=true}={}){
+ const legs=[simulate(nations,{seed,swap:false,inspectionFaults}),simulate(nations,{seed,swap:true,inspectionFaults})];
+ const wins=Object.fromEntries(legs[0].teams.map(t=>[t.id,0]));let draws=0;
+ for(const leg of legs){if(leg.verdict.winner===null)draws++;else wins[leg.verdict.winner]++;}
+ return {version:1,seed,legs,wins,draws};
+}

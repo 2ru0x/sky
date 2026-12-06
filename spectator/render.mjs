@@ -16,3 +16,14 @@ export function drawVisual(ctx,visual,state,cx,cy,scale,yaw,pitch=.48,lighting={
  for(const f of faces){ctx.beginPath();f.p.forEach((p,i)=>i?ctx.lineTo(cx+p[0]*scale,cy+p[1]*scale):ctx.moveTo(cx+p[0]*scale,cy+p[1]*scale));ctx.closePath();ctx.fillStyle=f.color;ctx.fill();}
 }
 export function canvasFit(el){const r=el.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(el.width!==w||el.height!==h){el.width=w;el.height=h;}return [el.getContext('2d'),w,h];}
+
+// Coordinates are authored in arbitrary visual units; fit the posed geometry, not its declared role.
+const visualRadiusCache=new WeakMap();
+export function visualRadius(visual){
+ if(visualRadiusCache.has(visual))return visualRadiusCache.get(visual);
+ let radius=1;
+ for(const state of [{phase:'course'},{phase:'terminal'},{phase:'docked',docked:true}]){
+  for(const part of poseVisual(visual,state))for(const p of part.vertices)radius=Math.max(radius,Math.hypot(...p));
+ }
+ visualRadiusCache.set(visual,radius);return radius;
+}

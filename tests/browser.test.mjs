@@ -40,7 +40,17 @@ try{
   await page.locator('#play').click();await page.waitForFunction(()=>Number(document.querySelector('#seek').value)>0);await page.locator('#play').click();
   await page.locator('#seek').evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event('input'));});
   assert.match(await page.locator('#verdict').textContent(),/"reason"/);
+  assert.match(await page.locator('#leg').textContent(),/1\/2/);
+  assert.match(await page.locator('#round-summary').textContent(),/경기 1.*(?:도착|중도 종료|동시 종료|시간 종료|문양 대결 판정)/);
   await page.locator('#swap').click();
+  assert.match(await page.locator('#leg').textContent(),/2\/2/);
+  await page.locator('#seek').evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event('input'));});
+  assert.match(await page.locator('#round-summary').textContent(),/1차전 완료/);
+  const roundDownload=page.waitForEvent('download');await page.locator('#export-round').click();
+  const roundRecord=JSON.parse(await readFile(await (await roundDownload).path(),'utf8'));
+  assert.equal(roundRecord.format,'sky-round-v1');assert.equal(roundRecord.nations.length,2);assert.equal(roundRecord.round.legs.length,2);
+  assert.equal(roundRecord.round.legs[0].swap,false);assert.equal(roundRecord.round.legs[1].swap,true);assert.equal(roundRecord.round.legs[0].seed,roundRecord.round.legs[1].seed);
+  assert.equal(Object.values(roundRecord.round.wins).reduce((a,b)=>a+b,0)+roundRecord.round.draws,2);
   const download=page.waitForEvent('download');await page.locator('#export').click();
   const saved=await download;const replay=JSON.parse(await readFile(await saved.path(),'utf8'));assert.ok(replay.frames.length>1);assert.equal(replay.swap,true);
   const candidate={...fixture,id:'independent-fixture',name:'Independent fixture',hulls:fixture.hulls.filter(h=>h.role==='flagship')};
@@ -51,9 +61,12 @@ try{
   await page.locator('#seed').fill('1729');await upload(candidate);
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Validated JSON'));
   assert.ok((await page.locator('#models').textContent()).includes('Independent fixture'));
+  assert.match(await page.locator('#leg').textContent(),/1\/2/);assert.ok(!(await page.locator('#round-summary').textContent()).includes('1차전 완료'));
   await upload({...candidate,id:'arken'});await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('duplicate nation ID'));
   assert.ok((await page.locator('#models').textContent()).includes('Independent fixture'));
   if(name==='modules'){
+   const fit=await page.evaluate(async visual=>{const {visualRadius}=await import('/spectator/render.mjs');const {poseVisual}=await import('/sdk/visual.mjs');const r=visualRadius(visual);return {radius:r,fit:[{phase:'course'},{phase:'terminal'},{docked:true}].every(state=>poseVisual(visual,state).every(part=>part.vertices.every(p=>Math.hypot(...p)<=r+1e-8)))};},fixture.hulls[0].visual);
+   assert.ok(Number.isFinite(fit.radius)&&fit.radius>=1&&fit.fit);
    const envAudit=await page.evaluate(async()=>{
     const {drawEnvironment}=await import('/spectator/environment.mjs');const c=document.createElement('canvas');c.width=640;c.height=360;const ctx=c.getContext('2d');
     const get=(t,w)=>{drawEnvironment(ctx,640,360,t,w);return ctx.getImageData(0,0,640,360).data.slice();};

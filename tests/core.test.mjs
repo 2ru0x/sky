@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {BUDGET,hullLedger} from '../engine/catalog.mjs';
 import {validateVisual,poseVisual} from '../sdk/visual.mjs';
 import {validateNation,parseNation} from '../sdk/validate.mjs';
-import {simulate} from '../engine/referee.mjs';
+import {simulate,simulateRound} from '../engine/referee.mjs';
 import {newEncounter,stepEncounter} from '../engine/encounter.mjs';
 import {sampleReplay} from '../engine/replay.mjs';
 import {exhibitionResearch,assessExhibition,EXHIBITION_TRACKS} from '../engine/exhibition.mjs';
@@ -114,6 +114,10 @@ export function checks(a,b){
  check('identical encounter choices draw',()=>{let s=newEncounter(['a','b']);for(let t=0;t<80;t++)s=stepEncounter(s,[entrants[0],{...entrants[1],preference:'steady'}],t,0);return s.winner===null&&s.meters.a===6&&s.meters.b===6;});
  check('encounter auto stops at sporting terminal',()=>{const s=stepEncounter(newEncounter(['a','b']),entrants,1,0);return stepEncounter(s,[entrants[0],{...entrants[1],docked:true}],2,0).phase==='finished';});
  check('encounter is integrated and discrete in replay',()=>{const m=simulate([a,b]),ev=m.events.filter(e=>e.event.startsWith('encounter round '));return ev.length>0&&ev.length<=6&&ev.every((e,i)=>{const f=m.frames.find(f=>f.t===e.t),prior=sampleReplay(m,e.t-.5);return f.encounter.round===i+1&&prior.encounter.round===i;});});
+ check("first round uses the existing referee for both ends",()=>{const r=simulateRound([a,b],{seed:91});return r.legs.length===2&&eq(r.legs[0],simulate([a,b],{seed:91,swap:false}))&&eq(r.legs[1],simulate([a,b],{seed:91,swap:true}));});
+ check("first round preserves inputs and accounts for both verdicts",()=>{const before=JSON.stringify([a,b]),r=simulateRound([a,b]);return JSON.stringify([a,b])===before&&Object.values(r.wins).reduce((x,y)=>x+y,0)+r.draws===2&&Object.keys(r.wins).every(id=>r.wins[id]===r.legs.filter(l=>l.verdict.winner===id).length)&&r.draws===r.legs.filter(l=>l.verdict.winner===null).length;});
+ check("first round is deterministic and preserves draws",()=>{const mirror={...a,id:'round-mirror'};const r=simulateRound([a,mirror],{seed:42});return r.draws===2&&eq(r,simulateRound([a,mirror],{seed:42}));});
+ check("first round rejects invalid seed and duplicate nation",()=>rejects(()=>simulateRound([a,b],{seed:-1}))&&rejects(()=>simulateRound([a,a])));
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');
