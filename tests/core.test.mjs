@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs';
-import {BUDGET} from '../engine/catalog.mjs';
+import {BUDGET,hullLedger} from '../engine/catalog.mjs';
 import {validateVisual,poseVisual} from '../sdk/visual.mjs';
 import {validateNation,parseNation} from '../sdk/validate.mjs';
 import {simulate} from '../engine/referee.mjs';
@@ -20,6 +20,13 @@ export function checks(a,b){
  check("side symmetry and order",()=>{for(let seed=0;seed<6;seed++){const p=simulate([a,b],{seed}).verdict;if(!eq(p,simulate([a,b],{seed,swap:true}).verdict)||!eq(p,simulate([b,a],{seed}).verdict))return false;}return true;});
  check("identical fleets draw",()=>simulate([a,{...a,id:"mirror"}]).verdict.winner===null);
  check("budget independent of mesh complexity",()=>{const c=JSON.parse(JSON.stringify(a));c.hulls[0].visual.parts.pop();return eq(validateNation(c),validateNation(a));});
+
+ check("supply uses shared credits",()=>{const h=a.hulls[1],x=hullLedger(h),y=hullLedger({...h,supplies:h.supplies+1});return y.used.industry-x.used.industry===1&&y.used.volume-x.used.volume===1&&x.bayFree-y.bayFree===1;});
+ check("bay overflow rejected",()=>{const h=a.hulls[1];return rejects(()=>hullLedger({...h,supplies:40}));});
+ check("invalid stock rejected",()=>[-1,1.5,null,"3"].every(s=>rejects(()=>hullLedger({...a.hulls[1],supplies:s}))));
+ check("national ledger includes stock",()=>{const c=JSON.parse(JSON.stringify(a));c.hulls[1].supplies++;const x=validateNation(a),y=validateNation(c);return y.industry===x.industry+1&&y.volume===x.volume+1;});
+ check("legacy missing stock is zero",()=>{const h={...a.hulls[1]};delete h.supplies;return hullLedger(h).supplies===0;});
+ check("stock finite in replay",()=>{const m=simulate([a,b]);return m.frames.every(f=>f.teams.every(t=>t.hulls.every(h=>Number.isInteger(h.supplies)&&h.supplies>=0)))&&m.events.filter(e=>e.event==="service supply used").every(e=>e.t>0);});
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');

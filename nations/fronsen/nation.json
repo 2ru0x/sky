@@ -9064,7 +9064,8 @@
       "material": "trim"
      }
     ]
-   }
+   },
+   "supplies": 0
   },
   {
    "id": "f-swift",
@@ -12169,7 +12170,8 @@
       "material": "trim"
      }
     ]
-   }
+   },
+   "supplies": 3
   }
  ]
 }
