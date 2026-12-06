@@ -66,3 +66,7 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 
 ## SKY-ENV / T2 — visual review and shared illumination
 - T1 CI success (47662062194); actual screenshots downloaded and inspected (15993391685). Flat elongated clouds and repetitive water bands observed. Revised decorative cloud layers, water filtering and shared atmosphere lighting, with modest visual distance haze. Preserved all model and referee files. Added same-time comparison artifact and weather-dependent mesh color / silhouette regression. CI pending; T2 render review and device performance not yet confirmed.
+
+## SKY-ENC / T1 — automatic fictional encounter integration
+- SKY-ENV T2 CI passed (47662357912). Added a default referee-owned fictional glyph contest, active after both flagships clear checkpoint one, simultaneous rounds, finite meters and points, completion and tie-break result. No mode switch. Replay and spectator expose discrete state. Geometry, resource accounting, route policy and SDK inputs retained.
+- Pure step symmetry, immutable input and point conservation checked in authoring; five core regressions added. CI pending. No physical combat, targeting, weapon or aircraft damage model, visual engagement effects, or independent opponent verified.

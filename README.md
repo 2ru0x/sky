@@ -10,3 +10,5 @@ A fictional airship design league, not a realistic combat or aircraft engineerin
 Shared surface standard: Material Lab V2-derived procedural WebGL shading on authored meshes, with a flat fallback. See sdk/README.md and docs/SURFACE-STANDARD.md.
 
 The spectator uses a cosmetic procedural seascape; see docs/ENVIRONMENT-STANDARD.md. It does not change route geometry or scoring.
+
+A referee-owned fictional glyph contest runs automatically in the existing match. The spectator and replay report its separate points, meter and result. It breaks simultaneous docking ties only. See constitution/RULES.md; this is a nonphysical game mechanic, not aircraft combat.

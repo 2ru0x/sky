@@ -3,6 +3,7 @@ import {BUDGET,hullLedger} from '../engine/catalog.mjs';
 import {validateVisual,poseVisual} from '../sdk/visual.mjs';
 import {validateNation,parseNation} from '../sdk/validate.mjs';
 import {simulate} from '../engine/referee.mjs';
+import {newEncounter,stepEncounter} from '../engine/encounter.mjs';
 import {sampleReplay} from '../engine/replay.mjs';
 import {exhibitionResearch,assessExhibition,EXHIBITION_TRACKS} from '../engine/exhibition.mjs';
 import {newInspection,inspectionStep,inspectionValid} from '../engine/inspection.mjs';
@@ -107,6 +108,12 @@ export function checks(a,b){
  check("UTF-8 byte ceiling applies to direct parser",()=>{const n=JSON.stringify(a);return rejects(()=>parseNation(n+"가".repeat(8000001)));});
  
  check("explicit cosmetic finishes accepted without budget changes",()=>{const n=JSON.parse(JSON.stringify(a));for(const slot of ["olive","aluminium","graphite","blue-grey","fabric"]){n.hulls[0].visual.parts[0].material=slot;if(!eq(validateNation(n),validateNation(a))||!eq(simulate([n,b]),simulate([a,b])))return false;}return true;});
+ const entrants=[{id:'a',gate:1,preference:'steady'},{id:'b',gate:1,preference:'swift'}];
+ check('encounter auto activates only after both approvals',()=>{const s=newEncounter(['a','b']);return stepEncounter(s,[entrants[0],{...entrants[1],gate:0}],1,0)===s&&stepEncounter(s,entrants,1,0).phase==='active';});
+ check('encounter symmetric resolution, finite points and immutable input',()=>{const s=newEncounter(['a','b']),before=JSON.stringify(s);let x=s,y=s;for(let t=0;t<80;t++){x=stepEncounter(x,entrants,t,1729);y=stepEncounter(y,[...entrants].reverse(),t,1729);}return x.phase==='finished'&&x.round===6&&x.winner===y.winner&&eq(x.meters,y.meters)&&eq(x.points,y.points)&&JSON.stringify(s)===before&&Object.values(x.points).reduce((a,b)=>a+b,0)+Object.values(x.meters).reduce((a,b)=>a+b,0)===12&&stepEncounter(x,entrants,100,1729)===x;});
+ check('identical encounter choices draw',()=>{let s=newEncounter(['a','b']);for(let t=0;t<80;t++)s=stepEncounter(s,[entrants[0],{...entrants[1],preference:'steady'}],t,0);return s.winner===null&&s.meters.a===6&&s.meters.b===6;});
+ check('encounter auto stops at sporting terminal',()=>{const s=stepEncounter(newEncounter(['a','b']),entrants,1,0);return stepEncounter(s,[entrants[0],{...entrants[1],docked:true}],2,0).phase==='finished';});
+ check('encounter is integrated and discrete in replay',()=>{const m=simulate([a,b]),ev=m.events.filter(e=>e.event.startsWith('encounter round '));return ev.length>0&&ev.length<=6&&ev.every((e,i)=>{const f=m.frames.find(f=>f.t===e.t),prior=sampleReplay(m,e.t-.5);return f.encounter.round===i+1&&prior.encounter.round===i;});});
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');

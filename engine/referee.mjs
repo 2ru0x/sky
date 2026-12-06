@@ -4,12 +4,13 @@ import {initInventory,redeemMaintenance,debitMaintenance,inventoryConserved} fro
 import {sportPolicy,chooseSportAction} from './policy.mjs';
 import {newInspection,inspectionStep,inspectionValid} from './inspection.mjs';
 import {assessExhibition} from './exhibition.mjs';
+import {newEncounter,stepEncounter} from './encounter.mjs';
 export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true}={}){
  if(typeof inspectionFaults!=="boolean"||!Array.isArray(nations)||nations.length!==2||nations[0].id===nations[1].id||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw Error("invalid match");
  const teams=nations.map((n,i)=>({id:n.id,name:n.name,used:validateNation(n),side:swap?1-i:i,hulls:n.hulls.map(h=>({id:h.id,name:h.name,role:h.role,parts:h.parts.slice(),...initInventory(h.supplies??0),progress:0,energy:100,integrity:100,speed:0,gate:0,inspection:newInspection(),docked:false,retired:false,phase:"course",policy:sportPolicy(h),action:"course",pendingService:false,preference:n.preference}))}));
  let r=seed>>>0;const rand=()=>{r=(Math.imul(r,1664525)+1013904223)>>>0;return r/4294967296;};
- const frames=[],events=[],gates=[22,49,76];let verdict;
- const save=(t,weather)=>frames.push({t,weather,teams:teams.map(team=>({id:team.id,side:team.side,hulls:team.hulls.map(h=>({...h}))}))});
+ const frames=[],events=[],gates=[22,49,76];let verdict,encounter=newEncounter(teams.map(t=>t.id));
+ const save=(t,weather)=>frames.push({t,weather,encounter,teams:teams.map(team=>({id:team.id,side:team.side,hulls:team.hulls.map(h=>({...h}))}))});
  save(0,0);
  for(let t=1;t<=2100;t++){
   const weather=.64*Math.sin(t/83)+.4*Math.sin(t/37)+(rand()-.5)*.28;
@@ -56,8 +57,10 @@ export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true}={}
   if(!teams.every(team=>team.hulls.every(h=>inspectionValid(h.inspection))))throw Error("inspection invariant failure");
   if(!teams.every(team=>team.hulls.every(inventoryConserved)))throw Error("inventory conservation failure");
   const a=teams[0].hulls.find(h=>h.role==="flagship"),b=teams[1].hulls.find(h=>h.role==="flagship");
+  const nextEncounter=stepEncounter(encounter,[{id:teams[0].id,gate:a.gate,retired:a.retired,docked:a.docked,preference:a.preference},{id:teams[1].id,gate:b.gate,retired:b.retired,docked:b.docked,preference:b.preference}],t,seed);
+  if(nextEncounter!==encounter){const prior=encounter;encounter=nextEncounter;if(prior.phase!==encounter.phase)events.push({t,team:'referee',hull:null,event:'encounter '+encounter.phase});if(prior.round!==encounter.round)events.push({t,team:encounter.last.winner??'referee',hull:null,event:'encounter round '+encounter.round+' · '+(encounter.last.winner??'draw')});}
   const aw=a.docked||b.retired,bw=b.docked||a.retired;
-  if(aw&&bw)verdict={winner:null,reason:"simultaneous",t};else if(aw||bw)verdict={winner:teams[aw?0:1].id,reason:teams[aw?0:1].hulls.find(h=>h.role==="flagship").docked?"docking":"retirement",t};else if(t===2100)verdict={winner:null,reason:"timeout",t};
+  if(aw&&bw){const winner=a.docked&&b.docked?encounter.winner:null;verdict={winner,reason:winner===null?"simultaneous":"encounter tiebreak",t};}else if(aw||bw)verdict={winner:teams[aw?0:1].id,reason:teams[aw?0:1].hulls.find(h=>h.role==="flagship").docked?"docking":"retirement",t};else if(t===2100)verdict={winner:null,reason:"timeout",t};
   if(t%5===0||verdict||events.at(-1)?.t===t)save(t,weather);if(verdict)break;
  }
  return {version:2,seed,swap,inspectionFaults,exhibitions:nations.map(n=>({id:n.id,...assessExhibition(n.research)})),teams:teams.map(({id,name,used,side})=>({id,name,used,side})),verdict,frames,events};
