@@ -395,7 +395,7 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
     smoke.sort((a, b) => len(sub(b.p, ec)) - len(sub(a.p, ec)));
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); spriteDraw(smoke, s => s.kind);
     gl.disable(gl.BLEND); gl.depthMask(true);
-    placeLabels(labels, VP, f);
+    if (!minimalUI) placeLabels(labels, VP, f);
   }
 
   // ------------------------------------------------------------------ HUD
@@ -435,6 +435,22 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
   }
 
   // ------------------------------------------------------------------ run / controls
+  let minimalUI = false;
+  function setMinimalUI(value) {
+    minimalUI = Boolean(value);
+    document.body.classList.toggle('ui-minimal', minimalUI);
+    const button = $('ui-toggle'), label = minimalUI ? 'UI 표시' : 'UI 숨기기';
+    button.setAttribute('aria-pressed', String(minimalUI));
+    button.setAttribute('aria-label', label);
+    button.title = label + ' (H)';
+  }
+  $('ui-toggle').onclick = () => setMinimalUI(!minimalUI);
+  document.addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.matches?.('input,select,textarea,[contenteditable]')) return;
+    if (e.key.toLowerCase() === 'h') setMinimalUI(!minimalUI);
+    else if (e.key === 'Escape' && minimalUI) setMinimalUI(false);
+  });
+  setMinimalUI(params.get('ui') === '0');
   function run() {
     $('loading').style.display = 'grid';
     setTimeout(() => {
@@ -468,7 +484,7 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
     const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
     if (match) {
       if (playing) T = Math.min(match.frames.at(-1).t, T + dt * speed);
-      updateCamera(T, dt); draw(T, now / 1000); hud(T);
+      updateCamera(T, dt); draw(T, now / 1000); if (!minimalUI) hud(T); else lastFeedT = T;
     }
     requestAnimationFrame(loop);
   }

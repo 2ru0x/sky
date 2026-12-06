@@ -113,6 +113,18 @@ try{
   const info=await page.evaluate(()=>{document.getElementById('play').click();window.__setTime(95);const m=window.__match;return {frames:m.frames.length,shots:m.shots.length,verdict:m.verdict,counts:Object.values(m.units.reduce((c,u)=>(c[u.team]=(c[u.team]??0)+1,c),{})).sort((a,b)=>a-b)};});
   assert.ok(info.frames>60&&info.shots>0&&info.verdict);
   assert.deepEqual(info.counts,[6,9]);
+  const toggle=page.locator('#ui-toggle');
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+  for(const selector of ['.top','.bottom','#labels','#feed']) assert.equal(await page.locator(selector).isVisible(),false);
+  assert.equal(await page.locator('#gl').isVisible(),true);
+  assert.equal(await toggle.isVisible(),true);
+  await toggle.click();
+  for(const selector of ['.top','.bottom','#labels','#feed']) assert.notEqual(await page.locator(selector).evaluate(el=>getComputedStyle(el).display),'none');
+  await page.keyboard.press('h');
+  assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+  await page.keyboard.press('Escape');
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
   await page.waitForTimeout(1500);
   const shot=await page.screenshot();assert.ok(shot.length>20000);
   await mkdir(resolve(root,'dist/battle-audit'),{recursive:true});await writeFile(resolve(root,'dist/battle-audit/battle3d-mobile.png'),shot);

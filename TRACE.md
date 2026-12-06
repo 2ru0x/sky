@@ -131,3 +131,8 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 ## SKY-FLEET / T2 — spectator roster activation
 - Both 2D and 3D spectator entry points now expand the actual exhibition roster to 3× original craft count via one shared helper, including standalone builds. Arken 3→9, Fronsen 2→6. Extra support craft reuse authored geometry, have unique IDs and no weapons; original submitted craft and files remain unchanged. One flagship per side. No changes to referee algorithms or armament.
 - Added roster size, admission, nonmutation and unchanged-original checks, plus browser replay count assertion. New CI and device performance pending.
+
+
+## SKY-UI / T1 — minimal spectator UI
+- Added reversible touch/keyboard UI toggle for the 3D spectator. H toggles; Escape restores; ?ui=0 starts minimized. HUD, labels, feed and controls hide together while canvas, camera and playback remain active. Skips hidden DOM updates. No referee, roster or rendering-asset changes.
+- Browser regression covers hide/restore and keyboard controls; CI pending at authoring.
