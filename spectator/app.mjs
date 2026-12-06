@@ -1,7 +1,7 @@
 import {simulate} from '../engine/referee.mjs';
 import {sampleReplay} from '../engine/replay.mjs';
 import {hullLedger} from '../engine/catalog.mjs';
-import {parseNation} from '../sdk/validate.mjs';
+import {parseNation,MAX_SUBMISSION_BYTES} from '../sdk/validate.mjs';
 import {validateVisual,poseVisual} from '../sdk/visual.mjs';
 import {drawVisual,canvasFit} from './render.mjs';
 const $=id=>document.getElementById(id);
@@ -22,7 +22,7 @@ async function main(){
  function commitMatch(next){match=next;position=0;playing=false;$('play').textContent='재생';$('seek').max=match.verdict.t;display();}
  function run(){commitMatch(prepare());$('status').textContent='';}
  $('run').onclick=()=>{try{run()}catch(e){$('status').textContent=e.message;}};$('swap').onclick=()=>{try{const next=prepare(pair,!swap);swap=!swap;commitMatch(next);$('status').textContent='';}catch(e){$('status').textContent=e.message;}};$('play').onclick=()=>{if(position>=match.verdict.t)position=0;playing=!playing;$('play').textContent=playing?'정지':'재생';};$('seek').oninput=()=>{position=Number($('seek').value);display();};for(const id of ['angle','flaps','doors'])$(id).oninput=model;
- $('submit').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>24000000)throw Error('file too large');const n=parseNation(await file.text()),index=Number($('slot').value);if(n.id===pair[1-index].id)throw Error('duplicate nation ID');const candidate=pair.slice();candidate[index]=n;const next=prepare(candidate);pair[index]=n;catalog();commitMatch(next);$('status').textContent='Validated JSON: '+n.name;}catch(err){$('status').textContent=err.message;}finally{e.target.value='';}};
+ $('submit').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>MAX_SUBMISSION_BYTES)throw Error('file too large');const n=parseNation(await file.text()),index=Number($('slot').value);if(n.id===pair[1-index].id)throw Error('duplicate nation ID');const candidate=pair.slice();candidate[index]=n;const next=prepare(candidate);pair[index]=n;catalog();commitMatch(next);$('status').textContent='Validated JSON: '+n.name;}catch(err){$('status').textContent=err.message;}finally{e.target.value='';}};
  $('export').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(match)],{type:'application/json'}));a.href=url;a.download='sky-replay.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;if(playing){position=Math.min(match.verdict.t,position+dt*Number($('rate').value));if(position>=match.verdict.t){playing=false;$('play').textContent='재생';}display();}requestAnimationFrame(loop);}catalog();run();addEventListener('resize',()=>{display();model();});requestAnimationFrame(loop);
 }

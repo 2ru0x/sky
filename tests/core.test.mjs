@@ -103,6 +103,8 @@ export function checks(a,b){
  check("standalone submission roundtrip preserves complete replay",()=>{const n=parseNation(JSON.stringify(a)),q=parseNation(JSON.stringify(b));return eq(simulate([a,b]),simulate([n,q]));});
  check("duplicate national identities rejected",()=>rejects(()=>simulate([a,{...b,id:a.id}])));
  check("all final replay inventories and approvals consistent",()=>{const m=simulate([a,b]);return m.frames.every(f=>f.teams.every(t=>t.hulls.every(h=>inventoryConserved(h)&&inspectionValid(h.inspection)&&h.gate===Math.min(3,h.inspection.approved))));});
+
+ check("UTF-8 byte ceiling applies to direct parser",()=>{const n=JSON.stringify(a);return rejects(()=>parseNation(n+"가".repeat(8000001)));});
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');

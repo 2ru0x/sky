@@ -48,3 +48,7 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 - Added five core checks and two actual Chromium entry-point smoke cases to CI. Browser run pending at authoring. Documented noncompetitive/fixture-only functions and remaining original requirements in docs/INTEGRATION-AUDIT.md; no independent Claude submission or physical engineering completion claimed.
 
 - First T7 CI (47659639673): 74 core checks and build passed; browser setup failed because ubuntu-latest resolved to 26.04, unsupported by pinned Playwright 1.56.1. Pin Ubuntu 24.04; actual browser execution must be confirmed on rerun.
+
+## SKY-004 / T1 — independent exhibition SDK
+- T7 corrected CI success (47659708042), both Chromium entry points. Added isolated validator package, CLI with UTF-8 byte ceiling and SHA-256 report, neutral schema template, exact archive allowlist, extraction tests and CI artifact publication. Browser shares parser limit. No fixture/texture/model edits or simulator distribution in SDK.
+- Updated scope and distribution documentation. T5/T6 retained as separate non-engineering features; not treated as original engineering milestones. CI and artifact publication pending at authoring; external independent entry still absent.

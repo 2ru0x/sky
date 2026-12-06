@@ -9,4 +9,5 @@ export function validateNation(n){
  for(const k in BUDGET)if(used[k]>BUDGET[k])throw Error("budget exceeded: "+k);return used;
 }
 
-export function parseNation(json){if(typeof json!=="string"||json.length>24000000)throw Error("submission too large");const n=JSON.parse(json);validateNation(n);return n;}
+export const MAX_SUBMISSION_BYTES=24000000;
+export function parseNation(json){if(typeof json!=="string"||json.length>MAX_SUBMISSION_BYTES||new TextEncoder().encode(json).length>MAX_SUBMISSION_BYTES)throw Error("submission too large or not text");const n=JSON.parse(json);validateNation(n);return n;}

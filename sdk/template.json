@@ -1,0 +1,58 @@
+{
+  "version": 2,
+  "id": "replace-me",
+  "name": "Independent exhibition entry",
+  "motto": "Replace with your own text",
+  "history": "Replace with your own fictional history",
+  "preference": "steady",
+  "hulls": [
+    {
+      "id": "display",
+      "name": "Replace with authored exhibit",
+      "role": "flagship",
+      "parts": [
+        "hull",
+        "drive"
+      ],
+      "visual": {
+        "displayName": "Validation placeholder only",
+        "parts": [
+          {
+            "id": "sample",
+            "parent": null,
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "vertices": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "triangles": [
+              [
+                0,
+                1,
+                2
+              ]
+            ],
+            "material": "body"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -3,3 +3,6 @@ A fictional airship design league, not a realistic combat or aircraft engineerin
 
 ## Verification and scope
 `npm test` covers SDK and deterministic referee contracts. `npm run build` creates the standalone spectator. CI also runs a Chromium smoke test against the standalone and HTTP-module entry points. See [integration audit](docs/INTEGRATION-AUDIT.md) for outstanding requirements. The two bundled nations are fixtures, not independent competitors. Civic research is evaluated separately and is not a route-performance upgrade.
+
+## Independent exhibition submission
+`npm run sdk:check -- path/to/nation.json` validates a UTF-8 submission. `npm run sdk:pack` creates the independent validator package under dist/sdk; `npm run sdk:test` tests its extracted contents on Linux. CI publishes the archive as independent-exhibition-sdk. The package excludes nation fixtures and the simulator; only validation, rules and a neutral schema placeholder are included.

@@ -17,3 +17,7 @@
 - Fixed failed candidate import leaving a mismatched active manifest/replay; validation and simulation now precede replacement. Failed side swap leaves previous match in place.
 - Corrected stale SDK wording, added five core regressions and browser CI.
 - Do not declare visual quality, external submission, real flight, or complete original project based on software tests.
+
+## SKY-004 T1 follow-up
+- T7 corrected CI succeeded (47659708042), including both Chromium entry points. T5 fixed inspection interruptions and T6 civic research remain explicitly non-engineering; do not silently remove them or change budgets without agreeing on rules. Civic research is optional but not useful for route-only results. No additional inert stats introduced.
+- Independent package contains only schema validator, documented rules, civic and sporting declaration checks, and a neutral placeholder. No opponent models or executable match runtime. CLI and browser share a byte ceiling. Package contents tested separately. No independent external entry received.
