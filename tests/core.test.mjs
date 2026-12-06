@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
-import {BUDGET,hullLedger} from '../engine/catalog.mjs';
+import {BUDGET,EXPANDED_FLEET_BUDGET,hullLedger} from '../engine/catalog.mjs';
 import {validateVisual,poseVisual} from '../sdk/visual.mjs';
-import {validateNation,parseNation} from '../sdk/validate.mjs';
+import {validateNation,parseNation,assertFleetProfile} from '../sdk/validate.mjs';
 import {simulate,simulateRound} from '../engine/referee.mjs';
 import {newEncounter,stepEncounter} from '../engine/encounter.mjs';
 import {sampleReplay} from '../engine/replay.mjs';
@@ -13,6 +13,11 @@ const load=id=>JSON.parse(readFileSync(new URL('../nations/'+id+'/nation.json',i
 export function checks(a,b){
  const results=[];const check=(name,fn)=>{if(!fn())throw Error("failed: "+name);results.push(name);};const eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);const rejects=fn=>{try{fn();return false;}catch{return true;}};
  check("budget",()=>[a,b].every(n=>Object.entries(validateNation(n)).every(([k,v])=>v<=BUDGET[k])));
+ const roster=(count,version=3)=>({...a,version,research:{},hulls:Array.from({length:count},(_,i)=>({id:"roster-"+i,name:"Roster "+i,role:i?"support":"flagship",parts:["hull","drive"],visual:a.hulls[i?1:0].visual}))});
+ check("expanded fleet registration cap is 12, legacy cap remains 4",()=>EXPANDED_FLEET_BUDGET.hulls===12&&BUDGET.hulls===4&&validateNation(roster(12)).hulls===12&&rejects(()=>validateNation(roster(13)))&&rejects(()=>validateNation(roster(5,2))));
+ check("expanded roster has unchanged armament and per-hull limits",()=>EXPANDED_FLEET_BUDGET.arms===BUDGET.arms&&rejects(()=>validateNation({...roster(12),hulls:roster(12).hulls.map((h,i)=>i===1?{...h,role:"flagship"}:h)})));
+ check("expanded registration keeps one profile across a round",()=>{assertFleetProfile([roster(12),roster(12)]);return rejects(()=>assertFleetProfile([a,roster(12)]));});
+ check("expanded noncombat roster is actually represented in replay",()=>{const n=roster(12),m=simulate([n,{...n,id:"expanded-mirror"}]);return m.frames.every(f=>f.teams.every(x=>x.hulls.length===12));});
  check("json round trip",()=>eq(parseNation(JSON.stringify(a)),a));
  check("unknown property rejected",()=>rejects(()=>parseNation(JSON.stringify({...a,script:"bad"}))));
  check("unknown parent rejected",()=>{const v=JSON.parse(JSON.stringify(a.hulls[0].visual));v.parts[0].parent="missing";return rejects(()=>validateVisual(v));});

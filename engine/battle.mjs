@@ -4,7 +4,7 @@
 // Referee owns motion, detection, fire control, ballistics, damage and verdict.
 // T1: flight, doctrine AI, fire control, ballistics, verdict.  T2: subsystem damage, detection with cloud
 // occlusion, hull collisions, weapon mount frames and aim joints for turret articulation.
-import {validateNation} from '../sdk/validate.mjs';
+import {validateNation,assertFleetProfile} from '../sdk/validate.mjs';
 import {poseVisual} from '../sdk/visual.mjs';
 import {WEAPONS, DEFAULT_DOCTRINE, toHullFrame, mountFrame} from './arms.mjs';
 import {CATALOG} from './catalog.mjs';
@@ -129,6 +129,7 @@ export function checkSizeClass(h, hv = hitVolume(h)) {
 export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BATTLE.minutes} = {}) {
   if (!Array.isArray(nations) || nations.length !== 2 || nations[0].id === nations[1].id || !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw Error("invalid battle");
   if (!(Number.isFinite(minutes) && minutes > 0 && minutes <= BATTLE.minutes)) throw Error("invalid battle length");
+  assertFleetProfile(nations);
   nations.forEach(validateNation);
   for (const n of nations) for (const h of n.hulls) checkSizeClass(h);
   let r = seed >>> 0;
@@ -404,7 +405,7 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
   for (const u of units) for (const w of u.weapons) if (w.initial !== w.rounds + w.fired) throw Error("ammunition conservation failure");
   if (shots.length !== stats.reduce((s, x) => s + x.roundsFired, 0)) throw Error("shot table mismatch");
   return {
-    version: 4, ruleset: BATTLE.ruleset, mode: "battle", seed, swap, minutes, dt, clouds,
+    version: 4, ruleset: nations[0].version===3?'SKY-BAT 1.1 (expanded roster)':BATTLE.ruleset, mode: "battle", seed, swap, minutes, dt, clouds,
     units: units.map(u => ({index: u.index, team: u.team, id: u.id, name: u.name, role: u.role, doctrine: u.doctrine, hpMax: u.perf.hpMax, armor: u.perf.armor, vmax: r1(u.perf.vmax), turnDeg: r1(u.perf.turn / D2R), hit: {centre: u.hv.centre.map(r1), semi: u.hv.semi.map(r1)},
       weapons: u.weapons.map(w => ({id: w.id, class: w.cls, at: w.at.map(r1), arc: w.arc, frame: w.frame, yawJoint: w.yawJoint, pitchJoint: w.pitchJoint, initial: w.initial, remaining: w.rounds, fired: w.fired, hits: w.hits, disabled: w.disabled}))})),
     stats: stats.map(s => ({...s, damageDealt: r1(s.damageDealt), damageTaken: r1(s.damageTaken), collisionDamage: r1(s.collisionDamage), friendlyFire: r1(s.friendlyFire), accuracy: s.roundsFired ? Math.round(s.hits / s.roundsFired * 1000) / 1000 : 0})),

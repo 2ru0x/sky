@@ -121,3 +121,8 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 - Presentation only: irregular layered warm sprites, shaded smoke, stylized angular debris in WebGL and Canvas. Existing event timing, replay, authored meshes, fleet counts and referee unchanged. No new simulation rules.
 - Fleet multiplier not applied: current constitution requires one flagship per nation and frozen admission rules. Do not misrepresent cosmetic duplicates as registered craft.
 - Source replacement checks passed; Node, browser visuals and device performance not executed in this editing environment. CI must verify.
+
+
+## SKY-FLEET / T1 — expanded registration capacity
+- Added explicit version 3 roster profile: 4→12 craft per nation; tripled abstract non-armament national credits; preserved unique flagship, arms cap, per-hull and geometry limits. Mixed profiles are rejected by both match entry points. Version 2 and its frozen fingerprints remain unchanged; expanded replay identifies its separate profile.
+- Added admission boundary, profile consistency and 12-per-team noncombat replay checks. Original submitted manifests remain unmodified; no automated duplication or combat mechanics changes. Source replacement checks passed. Node/CI/browser and expanded battle performance not verified in this environment.

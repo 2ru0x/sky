@@ -1,5 +1,7 @@
 import {validateArms} from './arms.mjs';
 export const BUDGET={"industry":100,"energy":85,"volume":100,"components":12,"hulls":4,"arms":40};
+// Separate opt-in roster profile; the legacy v2 rule constants remain frozen.
+export const EXPANDED_FLEET_BUDGET=Object.freeze({industry:BUDGET.industry*3,energy:BUDGET.energy*3,volume:BUDGET.volume*3,components:BUDGET.components*3,hulls:BUDGET.hulls*3,arms:BUDGET.arms});
 export const CATALOG={"hull":[9,2,10],"flow":[8,6,9],"reserve":[9,13,8],"drive":[12,14,11],"service":[6,5,5],"brace":[7,3,8],"cabin":[4,3,4]};
 
 // Dimensionless logistics credits for the fictional design league.

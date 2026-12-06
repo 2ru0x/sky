@@ -50,3 +50,9 @@ The league match is a 60-minute deterministic engagement in a shared game space 
 - Freeze: every rule number (BATTLE, WEAPONS, ARMS_LIMITS, DOCTRINES, CATALOG, BUDGET, BAY_LIMIT) is fingerprinted, and a golden fixture match (seed 1729) is digested, in tests/stability.test.mjs. Any change to a number or to engine behaviour fails that test until the ruleset id is bumped, both fingerprints are updated and the change is recorded in TRACE.md. Fixes that alter results are ruleset changes, not silent patches.
 - Admission gate kept in CI: mirror matches (identical fleets) must not favour a spawn side or a submission slot (30–70% band over 20 matches per fixture), and fuzzed rule-legal fleets must run 60 minutes with no invariant fault (finite state, bounded hit points, arena bounds, no resurrection, no self-hit, ammunition conservation) under 5 s and 12 MB.
 - Balance numbers are a ruleset decision for the league organiser, not for a participant who also maintains the engine.
+
+
+## Expanded roster profile — opt-in registration v3
+- National craft capacity is 12 instead of 4. Non-armament abstract national credits for industry, energy, volume and component count are tripled. The existing arms budget, per-hull limits and one-flagship rule remain unchanged.
+- Both submissions must declare the same profile (manifest version 2 or 3); mixed rounds are rejected. Legacy rules and fixture fingerprints remain unchanged. Expanded battle replays identify their registration profile as `SKY-BAT 1.1 (expanded roster)`. No motion, projectile, targeting, damage, or verdict logic changes.
+- Existing submissions retain their original authored rosters; additional craft require author-provided registration.

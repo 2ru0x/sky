@@ -1,4 +1,4 @@
-import {validateNation} from '../sdk/validate.mjs';
+import {validateNation,assertFleetProfile} from '../sdk/validate.mjs';
 import {clamp} from '../sdk/visual.mjs';
 import {initInventory,redeemMaintenance,debitMaintenance,inventoryConserved} from './inventory.mjs';
 import {sportPolicy,chooseSportAction} from './policy.mjs';
@@ -7,6 +7,7 @@ import {assessExhibition} from './exhibition.mjs';
 import {newEncounter,stepEncounter} from './encounter.mjs';
 export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true}={}){
  if(typeof inspectionFaults!=="boolean"||!Array.isArray(nations)||nations.length!==2||nations[0].id===nations[1].id||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw Error("invalid match");
+ assertFleetProfile(nations);
  const teams=nations.map((n,i)=>({id:n.id,name:n.name,used:validateNation(n),side:swap?1-i:i,hulls:n.hulls.map(h=>({id:h.id,name:h.name,role:h.role,parts:h.parts.slice(),...initInventory(h.supplies??0),progress:0,energy:100,integrity:100,speed:0,gate:0,inspection:newInspection(),docked:false,retired:false,phase:"course",policy:sportPolicy(h),action:"course",pendingService:false,preference:n.preference}))}));
  let r=seed>>>0;const rand=()=>{r=(Math.imul(r,1664525)+1013904223)>>>0;return r/4294967296;};
  const frames=[],events=[],gates=[22,49,76];let verdict,encounter=newEncounter(teams.map(t=>t.id));
