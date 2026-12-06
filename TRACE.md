@@ -42,3 +42,7 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 ## SKY-003 / T6 — civic research and exhibition portfolio
 - T5 CI success (47659164693). Optional two-stage archive, language and accessibility tracks with shared industry charge and separate civic exhibition evaluation; no effects on route state or victory. Spectator reports audience coverage; existing manifests default to zero research. No assets changed.
 - Nine added regressions include schema, costs, shared-budget rejection, same-input ablation, equal-cost specialty tradeoffs, enumeration of all 27 civic portfolios and audience coverage. Enumeration checks absence of a single same-cost portfolio dominating all peers, not general balance or real service quality. Simulated deliverable IDs, not actual cultural content. CI pending at authoring. No aircraft technical progression or combat optimization implemented.
+
+## SKY-003 / T7 — integration audit
+- T6 CI success (47659393393). Inspected SDK, budgets, referee, policy, inspection, research, replay and spectator boundaries. Fixed failed-import transaction, invalid swap state and replay alias to submitted parts. Updated stale SDK wording. No geometry/material/texture changes.
+- Added five core checks and two actual Chromium entry-point smoke cases to CI. Browser run pending at authoring. Documented noncompetitive/fixture-only functions and remaining original requirements in docs/INTEGRATION-AUDIT.md; no independent Claude submission or physical engineering completion claimed.

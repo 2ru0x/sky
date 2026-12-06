@@ -6,7 +6,7 @@ import {newInspection,inspectionStep,inspectionValid} from './inspection.mjs';
 import {assessExhibition} from './exhibition.mjs';
 export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true}={}){
  if(typeof inspectionFaults!=="boolean"||!Array.isArray(nations)||nations.length!==2||nations[0].id===nations[1].id||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw Error("invalid match");
- const teams=nations.map((n,i)=>({id:n.id,name:n.name,used:validateNation(n),side:swap?1-i:i,hulls:n.hulls.map(h=>({id:h.id,name:h.name,role:h.role,parts:h.parts,...initInventory(h.supplies??0),progress:0,energy:100,integrity:100,speed:0,gate:0,inspection:newInspection(),docked:false,retired:false,phase:"course",policy:sportPolicy(h),action:"course",pendingService:false,preference:n.preference}))}));
+ const teams=nations.map((n,i)=>({id:n.id,name:n.name,used:validateNation(n),side:swap?1-i:i,hulls:n.hulls.map(h=>({id:h.id,name:h.name,role:h.role,parts:h.parts.slice(),...initInventory(h.supplies??0),progress:0,energy:100,integrity:100,speed:0,gate:0,inspection:newInspection(),docked:false,retired:false,phase:"course",policy:sportPolicy(h),action:"course",pendingService:false,preference:n.preference}))}));
  let r=seed>>>0;const rand=()=>{r=(Math.imul(r,1664525)+1013904223)>>>0;return r/4294967296;};
  const frames=[],events=[],gates=[22,49,76];let verdict;
  const save=(t,weather)=>frames.push({t,weather,teams:teams.map(team=>({id:team.id,side:team.side,hulls:team.hulls.map(h=>({...h}))}))});

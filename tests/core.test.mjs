@@ -97,6 +97,12 @@ export function checks(a,b){
  check("each civic specialty has a different audience advantage at equal cost",()=>{const cases=[["archive","historians"],["language","visitors"],["access","accessibility"]];return cases.every(([track,audience])=>{const own=assessExhibition({[track]:2});return cases.filter(([k])=>k!==track).every(([k])=>{const rival=assessExhibition({[k]:2});return own.industry===rival.industry&&own.assessments.find(x=>x.audience===audience).met.length>rival.assessments.find(x=>x.audience===audience).met.length;});});});
  check("exhaustive civic portfolios have no universally dominating same-cost portfolio",()=>{const plans=[];for(let a=0;a<=2;a++)for(let l=0;l<=2;l++)for(let c=0;c<=2;c++)plans.push(assessExhibition({archive:a,language:l,access:c}));const dominates=(x,y)=>x.assessments.every((a,i)=>a.met.length>=y.assessments[i].met.length)&&x.assessments.some((a,i)=>a.met.length>y.assessments[i].met.length);return plans.length===27&&plans.every(p=>{const rivals=plans.filter(q=>q.industry===p.industry&&q!==p);return !rivals.length||!rivals.every(q=>dominates(p,q));});});
  check("research evaluation accounts for all audience requests",()=>{const x=assessExhibition({archive:2,language:2,access:2});return x.outputs.length===Object.keys(EXHIBITION_TRACKS).length*2&&x.assessments.every(q=>q.met.length===3&&q.unmet.length===0);});
+
+ check("simulation does not mutate submitted manifests",()=>{const before=JSON.stringify([a,b]);simulate([a,b]);return JSON.stringify([a,b])===before;});
+ check("replay is detached from authored component arrays",()=>{const n=JSON.parse(JSON.stringify(a)),m=simulate([n,b]),before=JSON.stringify(m);n.hulls[0].parts.push("cabin");return JSON.stringify(m)===before;});
+ check("standalone submission roundtrip preserves complete replay",()=>{const n=parseNation(JSON.stringify(a)),q=parseNation(JSON.stringify(b));return eq(simulate([a,b]),simulate([n,q]));});
+ check("duplicate national identities rejected",()=>rejects(()=>simulate([a,{...b,id:a.id}])));
+ check("all final replay inventories and approvals consistent",()=>{const m=simulate([a,b]);return m.frames.every(f=>f.teams.every(t=>t.hulls.every(h=>inventoryConserved(h)&&inspectionValid(h.inspection)&&h.gate===Math.min(3,h.inspection.approved))));});
  return results;
 }
 const r=checks(load('arken'),load('fronsen'));console.log(r.join('\n'));console.log(r.length+' checks passed');
