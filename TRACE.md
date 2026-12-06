@@ -136,3 +136,8 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 ## SKY-UI / T1 — minimal spectator UI
 - Added reversible touch/keyboard UI toggle for the 3D spectator. H toggles; Escape restores; ?ui=0 starts minimized. HUD, labels, feed and controls hide together while canvas, camera and playback remain active. Skips hidden DOM updates. No referee, roster or rendering-asset changes.
 - Browser regression covers hide/restore and keyboard controls; CI pending at authoring.
+
+
+## SKY-VFX / T2 — dynamic light and layered volume approximation
+- WebGL1 spectator: animated domain-warped flame, density/optical-depth smoke, directional normal approximation, local warm light scattering and diffuse/specular response on authored surfaces, smooth additive halo and view-depth alpha sorting. Bounded three-light uniforms per surface, cached repeated historical samples. Existing replay, roster, geometry, 2D fallback and referee unchanged.
+- Browser regression exercises the new shaders and records an event screenshot when the fixture contains a destruction event. No visual quality or real-device performance claim before CI and inspection. No true volumetric solver or multi-pass bloom; see docs/VFX-STANDARD.md.

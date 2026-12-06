@@ -83,7 +83,7 @@ gl_FragColor=vec4(fogged(col,wp,cam,cover),1.);}`);
   // hull surfaces: Material Lab V2 finish (shared standard) lit by the shared sun/sky, with real view vectors
   const shipP = program(`attribute vec3 pos,nrm;uniform mat4 vp,model;uniform float texScale;varying vec3 lp,ln,wn,wp;
 void main(){vec4 w=model*vec4(pos,1.);wp=w.xyz;wn=(model*vec4(nrm,0.)).xyz;lp=pos*texScale;ln=nrm;gl_Position=vp*w;}`,
-    `varying vec3 lp,ln,wn,wp;uniform vec3 base,cam;uniform float rough,metal,wear,detail,skin,cover,damage,alpha,flash;${ATMOSPHERE_GLSL}${NOISE}${FOG}
+    `varying vec3 lp,ln,wn,wp;uniform vec3 base,cam;uniform vec4 fxLight[3];uniform vec4 fxColor[3];uniform float rough,metal,wear,detail,skin,cover,damage,alpha,flash;${ATMOSPHERE_GLSL}${NOISE}${FOG}
 float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec3 panel(vec2 q){float pix=max(length(dFdx(q)),length(dFdy(q))),vis=1.-smoothstep(.2,.7,pix);
  float row=floor(q.y*.74);vec2 pq=vec2(q.x*.64+h1(vec2(row,17.))*1.8,q.y*.74),f=fract(pq);float seam=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
@@ -98,25 +98,74 @@ void main(){vec3 w=pow(abs(normalize(ln)),vec3(6.));w/=max(dot(w,vec3(1.)),.001)
  vec3 F0=mix(vec3(.04),C,M),F=F0+(1.-F0)*pow(1.-vh,5.),spec=D*G*F/max(4.*nl*nv,.001);
  vec3 light=directColor(cover)*directStrength(cover),refl=pow(atmosphereColor(reflect(-V,N),cover),vec3(2.2)),fres=F0+(1.-F0)*pow(1.-nv,5.);
  vec3 col=C*(1.-M)*(pow(atmosphereColor(N,cover),vec3(2.2))*.58+light*nl*.67)+spec*light*nl*1.06+refl*fres*(.8-.22*R);
- col+=vec3(1.,.45,.12)*flash;col=max(col,0.);col=col/(1.+.18*max(col-vec3(.55),vec3(0.)));
+ for(int i=0;i<3;i++){
+  vec3 delta=fxLight[i].xyz-wp;float dist=length(delta),radius=fxLight[i].w;
+  vec3 D=delta/max(dist,.01), Hf=normalize(D+V);
+  float x=dist/max(radius,.01), fall=pow(max(1.-x*x,0.),2.)/(1.+4.*x*x)*fxColor[i].a;
+  float diff=max(dot(N,D),0.),sh=pow(max(dot(N,Hf),0.),mix(6.,80.,1.-R));
+  col+=fxColor[i].rgb*fall*(C*(1.-M)*diff*.92+mix(vec3(.12),F0,M)*sh*.75);
+ }
+ col+=vec3(1.,.45,.12)*flash;col=max(col,0.);col=col/(1.+.38*max(col-vec3(.65),vec3(0.)));
  gl_FragColor=vec4(fogged(pow(clamp(col,0.,1.),vec3(.4545)),wp,cam,cover),alpha);}`);
   // billboards: glow (additive) / smoke and cloud (alpha), kind in attribute
   const sprP = program(`attribute vec3 c;attribute vec2 k;attribute vec4 col;attribute vec2 sz;uniform mat4 vp;uniform vec3 cr,cu;varying vec2 uv;varying vec4 vc;varying float seed,kind;varying vec3 wp;
 void main(){uv=k;vc=col;seed=sz.y;kind=floor(sz.y/1000.);vec3 p=c+(cr*k.x+cu*k.y)*sz.x;wp=p;gl_Position=vp*vec4(p,1.);}`,
-    `varying vec2 uv;varying vec4 vc;varying float seed,kind;varying vec3 wp;uniform vec3 cam;uniform float cover;${ATMOSPHERE_GLSL}${NOISE}${FOG}
-void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
- if(kind>4.5){vec2 q=uv;float a=sd*.031; q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;
- float edge=max(abs(q.x)*.8+abs(q.y)*.55,abs(q.y)*1.4);float m=1.-smoothstep(.52,.72,edge);
- vec3 chip=mix(vec3(.12,.13,.15),vec3(.39,.31,.24),smoothstep(-.4,.5,q.y));
- gl_FragColor=vec4(fogged(chip,wp,cam,cover),vc.a*m);return;}
- if(kind>3.5){float n=fbm(uv*3.1+sd*.17);float f=length(vec2(uv.x*1.35,(uv.y+.17)*.82))+(n-.5)*.26;
- float outer=1.-smoothstep(.34,.91,f);float core=1.-smoothstep(.04,.47,f);vec3 c=mix(vec3(1.,.19,.035),vec3(1.,.83,.44),core);
- gl_FragColor=vec4(c*vc.a*outer,1.);return;}
- if(kind<.5){float g=pow(1.-r,1.6);gl_FragColor=vec4(vc.rgb*vc.a*g,1.);return;}                       // glow
- if(kind<1.5){float ring=exp(-pow((r-.8)*9.,2.));gl_FragColor=vec4(vc.rgb*vc.a*ring,1.);return;}         // shock ring
- float n=fbm(uv*2.3+sd*1.37),m=1.-smoothstep(.23,1.,r+(n-.5)*.7);                                        // smoke / cloud puff
- vec3 c=vc.rgb*mix(.73,1.22,clamp(n,0.,1.));if(kind>2.5){float top=clamp(uv.y*.5+.5,0.,1.);c=mix(vec3(.55,.6,.66),vec3(.97,.96,.92),top*.7+n*.4);}
- gl_FragColor=vec4(fogged(c,wp,cam,cover),vc.a*m);}`);
+    `varying vec2 uv;varying vec4 vc;varying float seed,kind;varying vec3 wp;uniform vec3 cam,cr,cu;uniform float cover,fxTime;uniform vec4 fxLight[3],fxColor[3];${ATMOSPHERE_GLSL}${NOISE}${FOG}
+vec3 localScatter(vec3 N){
+ vec3 c=vec3(0.);
+ for(int i=0;i<3;i++){
+  vec3 d=fxLight[i].xyz-wp;float r=length(d)/max(fxLight[i].w,.01);
+  float att=pow(max(1.-r*r,0.),2.)/(1.+4.*r*r);
+  c+=fxColor[i].rgb*fxColor[i].a*att*(.24+.76*max(dot(N,normalize(d+vec3(.0001))),0.));
+ }
+ return c;
+}
+void main(){
+ float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
+ if(kind>4.5){
+  vec2 q=uv;float a=sd*.031;q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;
+  float edge=max(abs(q.x)*.8+abs(q.y)*.55,abs(q.y)*1.4);float m=1.-smoothstep(.52,.72,edge);
+  vec3 normal=normalize(cr*.25+cu*.8+normalize(cam-wp)*.5);
+  float lam=max(dot(normal,sunDirection()),0.);
+  vec3 chip=mix(vec3(.075,.082,.09),vec3(.42,.36,.30),lam*.65+smoothstep(-.4,.5,q.y)*.35)+localScatter(normal)*.18;
+  gl_FragColor=vec4(fogged(chip,wp,cam,cover),vc.a*m);return;
+ }
+ if(kind>3.5){
+  float tt=fxTime*.8+sd*.071;vec2 p=uv*vec2(2.8,2.2);
+  vec2 flow=vec2(fbm(p+vec2(1.7,tt)),fbm(p+vec2(8.1,tt*.8)))-.5;
+  float n=fbm(p+flow*2.0+vec2(0.,-tt*1.3));
+  float f=length(vec2(uv.x*1.34,(uv.y+.08)*.92))+(n-.5)*.38;
+  float outer=1.-smoothstep(.30,.97,f),core=1.-smoothstep(.06,.52,f+(1.-n)*.11);
+  float fine=smoothstep(.26,.78,n);
+  vec3 c=mix(vec3(.88,.105,.014),vec3(1.,.50,.09),fine);
+  c=mix(c,vec3(1.,.94,.71),core*.92);
+  float haze=exp(-r*r*4.8)*.16;
+  gl_FragColor=vec4((c*outer*.78+vec3(1.,.23,.035)*haze)*vc.a,1.);return;
+ }
+ if(kind<.5){
+  float g=exp(-r*r*10.)*(1.-smoothstep(.68,1.,r));
+  gl_FragColor=vec4(vc.rgb*vc.a*g,1.);return;
+ }
+ if(kind<1.5){
+  float ring=exp(-pow((r-.8)*12.,2.))*(.64+.36*fbm(uv*5.+sd));
+  gl_FragColor=vec4(vc.rgb*vc.a*ring*.55,1.);return;
+ }
+ float isCloud=step(2.5,kind);
+ vec2 p=uv*2.2+sd*.137;
+ float n=fbm(p+vec2(.04*fxTime,-.06*fxTime));
+ float detail=fbm(p*2.4+vec2(3.1,7.2));
+ float edge=r+(n-.5)*.55+(detail-.5)*.14;
+ float density=1.-smoothstep(.10,1.,edge);
+ float thickness=sqrt(max(1.-r*r,0.))*density;
+ vec3 facing=normalize(cam-wp),N=normalize(cr*uv.x+cu*uv.y+facing*sqrt(max(1.-r*r,.02)));
+ float lit=.24+.76*max(dot(N,sunDirection()),0.);
+ float cavity=mix(.45,1.,smoothstep(.20,.72,n));
+ vec3 tint=mix(vc.rgb,vec3(.84,.86,.88),isCloud);
+ vec3 c=tint*(.30+lit*.96)*cavity+localScatter(N)*(.44*(1.-isCloud));
+ c+=vec3(.23,.26,.29)*lit*isCloud;
+ float opacity=1.-exp(-thickness*vc.a*2.35);
+ gl_FragColor=vec4(fogged(clamp(c,0.,1.),wp,cam,cover),opacity);
+}`);
   // tracer ribbons (additive)
   const lineP = program(`attribute vec3 p;attribute vec4 col;attribute float side;uniform mat4 vp;varying vec4 vc;varying float s;void main(){vc=col;s=side;gl_Position=vp*vec4(p,1.);}`,
     `varying vec4 vc;varying float s;void main(){float g=1.-abs(s);gl_FragColor=vec4(vc.rgb*vc.a*g*g,1.);}`);
@@ -183,12 +232,14 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
 
   // ------------------------------------------------------------------ effects -> sprites (world z-up)
   const hash = (a, b) => { let h = Math.imul(a * 374761393 + b * 668265263, 1274126177) >>> 0; h = Math.imul(h ^ (h >>> 13), 1103515245) >>> 0; return (h ^ (h >>> 16)) / 4294967296; };
-  function effectSprites(T, glow, smoke, rings) {
+  function effectSprites(T, glow, smoke, rings, lights) {
     const fx = fxIndex(match);
+    const samples = new Map();
+    const sample = time => {if(!samples.has(time))samples.set(time,sampleBattle(match,time));return samples.get(time);};
     for (const u of match.units) {
       const R = Math.max(...u.hit.semi), td = fx.deaths.get(u.index) ?? Infinity, life = u.role === 'flagship' ? 30 : 14, step = u.role === 'flagship' ? 0.5 : 0.35;
       for (let tau = Math.max(0, Math.floor((T - life) / step) * step); tau <= T; tau += step) {
-        const st = sampleBattle(match, tau), h = fxWreck(match, u.index, tau, st.hulls[u.index]), frac = h.hp / u.hpMax, dead = tau > td;
+        const st = sample(tau), h = fxWreck(match, u.index, tau, st.hulls[u.index]), frac = h.hp / u.hpMax, dead = tau > td;
         if (!dead && frac > 0.6) continue; if (dead && (tau > td + 60)) continue;
         const age = T - tau, n = Math.round(tau / step), j = hash(u.index, n);
         const src = add(h.p, rotOut(h, [-u.hit.semi[0] * (0.5 + 0.4 * j) + u.hit.centre[0], (hash(n, u.index) - 0.5) * u.hit.semi[1] * 1.2, u.hit.centre[2]]));
@@ -196,15 +247,20 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
         const heavy = dead ? 1 : clamp((0.6 - frac) / 0.5, 0.15, 1), shade = 0.1 + 0.18 * (1 - heavy) + 0.06 * j;
         smoke.push({p, size: (R * 0.1 + age * (2 + R * 0.04)) * (0.7 + 0.6 * j), col: [shade, shade, shade * 1.03, 0.55 * heavy * (1 - age / life)], kind: 2, seed: n % 997});
       }
-      const st = sampleBattle(match, T), h = fxWreck(match, u.index, T, st.hulls[u.index]), frac = h.hp / u.hpMax;
+      const st = sample(T), h = fxWreck(match, u.index, T, st.hulls[u.index]), frac = h.hp / u.hpMax;
       if ((h.alive && frac < 0.3) || (td !== Infinity && T > td && T < td + 40 && h.p[2] > 1)) {
         const tick = Math.floor(T * 14);
         for (let s = 0; s < (u.role === 'flagship' ? 7 : 2); s++) {
-          const a = hash(u.index * 31 + s, 7), b = hash(u.index * 31 + s, 11), fl = 0.6 + 0.4 * hash(s + tick * 13, u.index);
+          const a = hash(u.index * 31 + s, 7), b = hash(u.index * 31 + s, 11), fl = .72+.17*Math.sin(T*11+a*14)+.11*Math.sin(T*19+b*31);
           const p = add(h.p, rotOut(h, [u.hit.centre[0] + (a - 0.6) * u.hit.semi[0] * 1.3, u.hit.centre[1] + (b - 0.5) * u.hit.semi[1] * 1.3, u.hit.centre[2] + u.hit.semi[2] * 0.4]));
           const phase = T * 2.7 + a * 6.283;
           const size = R * 0.09 * fl + 2;
-          glow.push({p, size: size * 1.65, col: [1, 0.34, 0.08, 0.32 * fl]});
+          lights.push({p,radius:size*5.5,color:[1,.32,.075],strength:fl*.95});
+          glow.push({p, size: size * 2.6, col: [1, 0.29, 0.055, 0.19 * fl]});
+          for(let l=0;l<3;l++){
+            const a2=T*3.4+l*2.1+a*5, shift=size*(.12+l*.21);
+            glow.push({p:add(p,[Math.sin(a2)*shift,Math.cos(a2)*shift*.6,size*(.2+l*.38)]),size:size*(.82-l*.17),col:[1,.7,.3,fl*(.76-l*.14)],kind:4,seed:(u.index*71+s*19+l*53)%997});
+          }
           glow.push({p: add(p, [Math.sin(phase) * size * .12, 0, size * .35]), size, col: [1, .7, .3, .85 * fl], kind: 4, seed: (u.index * 71 + s * 19) % 997});
           glow.push({p: add(p, [0, 0, size * .1]), size: size * .38, col: [1, .88, .52, .48 * fl]});
         }
@@ -240,9 +296,11 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
       const big = u.role === 'flagship' ? 1.4 : 2.2;
       const envelope = R * big * (0.35 + 0.9 * Math.sqrt(Math.min(dt, 2.5) / 2.5));
       const fade = clamp(1 - dt / 4.5, 0, 1);
-      glow.push({p: c, size: envelope * 1.2, col: [1, .34, .09, fade * .38]});
+      lights.push({p:c,radius:envelope*2.8,color:[1,.49,.13],strength:2.1*Math.exp(-dt*1.15)+fade*.35});
+      glow.push({p:c,size:envelope*2.15,col:[1,.31,.055,fade*.20]});
+      glow.push({p:c,size:envelope*.60,col:[1,.88,.61,.82*Math.exp(-dt*2.5)]});
       for (let j = 0; j < 7; j++) {
-        const a = j * 2.39996 + hash(i, j), spread = envelope * (.12 + .28 * hash(j, i));
+        const a = j * 2.39996 + hash(i, j) + dt*.22, spread = envelope * (.12 + .28 * hash(j, i));
         const p = add(c, [Math.cos(a) * spread, Math.sin(a) * spread, envelope * (hash(i + 13, j) - .35) * .5]);
         glow.push({p, size: envelope * (.28 + .24 * hash(i + 5, j)), col: [1, .65, .2, fade * .78], kind: 4, seed: (i * 71 + j * 23) % 997});
         smoke.push({p: add(p, [0, 0, envelope * .1]), size: envelope * (.24 + dt * .07), col: [.23, .22, .21, .42 * clamp(1 - dt / 9, 0, 1)], kind: 2, seed: (i * 97 + j * 31) % 997});
@@ -344,12 +402,22 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.useProgram(seaP.p); gl.bindBuffer(gl.ARRAY_BUFFER, seaBuf); disableAll(); bindAttr(seaP, 'a', 2, 8, 0);
     gl.uniformMatrix4fv(seaP.u.vp, false, VP); gl.uniform3fv(seaP.u.cam, e); gl.uniform1f(seaP.u.cover, cover); gl.uniform1f(seaP.u.time, T * 0.5 + wallTime * 0.3);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+    // Collect purely visual lights before shading surfaces.
+    const glow = [], smoke = [], rings = [], lights = [];
+    effectSprites(T, glow, smoke, rings, lights);
+    function uploadLights(p, origin) {
+      const selected = lights.map(l=>({l,score:l.strength/(1+Math.pow(len(sub(l.p,origin))/Math.max(l.radius,1),2)*6)})).sort((a,b)=>b.score-a.score).slice(0,3);
+      const positions=new Float32Array(12),colors=new Float32Array(12);
+      selected.forEach(({l},i)=>{positions.set([...gl3(l.p),l.radius],i*4);colors.set([...l.color,l.strength],i*4);});
+      gl.uniform4fv(p.u.fxLight,positions);gl.uniform4fv(p.u.fxColor,colors);
+    }
     // ships
     gl.useProgram(shipP.p); gl.uniformMatrix4fv(shipP.u.vp, false, VP); gl.uniform3fv(shipP.u.cam, e); gl.uniform1f(shipP.u.cover, cover);
     const fx = fxIndex(match), labels = [];
     for (const s of ships) {
       const i = s.u.index, h = fxWreck(match, i, T, f.hulls[i]), td = fx.deaths.get(i);
       if (!h.alive && h.p[2] <= 0.5) continue;
+      uploadLights(shipP,h.p);
       const Rw = m3(W2G, attitude(h)), model = M4.from3(m3(Rw, s.hb), gl3(h.p)), aim = aimState(s.u, f.hulls[i]).aim, memo = new Map();
       gl.uniform1f(shipP.u.damage, h.alive ? clamp(1 - h.hp / s.u.hpMax, 0, 1) * 0.9 : 1); gl.uniform1f(shipP.u.alpha, 1); gl.uniform1f(shipP.u.flash, 0); gl.uniform1f(shipP.u.texScale, s.texScale);
       for (const g of s.groups) {
@@ -363,8 +431,6 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
     }
     const pxPerM = (Hh / 2) / Math.tan(fov / 2);
     // sprites
-    const glow = [], smoke = [], rings = [];
-    effectSprites(T, glow, smoke, rings);
     const ec = cam.pos;
     for (const {s, h} of labels) { const d = len(sub(h.p, ec)), px = s.radius / d * pxPerM; if (px > 7 || !h.alive) continue; const k = d / pxPerM, ti = teamIdx(s.u.team); glow.push({p: h.p, size: 5 * k, col: ti ? [0.95, 0.55, 0.25, 0.9] : [0.4, 0.7, 0.95, 0.9]}); }
     const cloudVeil = cam.mode === 'tactical' ? 0.3 : 1;
@@ -387,14 +453,15 @@ void main(){float r=length(uv);if(r>1.)discard;float sd=mod(seed,1000.);
       if (!list.length) return;
       const arr = new Float32Array(list.length * 6 * 11); let o = 0;
       for (const s of list) { if (s.kind === 2) s.size = Math.min(s.size, Math.max(2, s.p[2] * 1.3)); const c = gl3(s.p), sd = kindOf(s) * 1000 + (s.seed ?? 0); for (const [kx, ky] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { arr.set(c, o); arr[o + 3] = kx; arr[o + 4] = ky; arr.set(s.col, o + 5); arr[o + 9] = s.size; arr[o + 10] = sd; o += 11; } }
-      gl.useProgram(sprP.p); gl.uniformMatrix4fv(sprP.u.vp, false, VP); gl.uniform3fv(sprP.u.cr, cr); gl.uniform3fv(sprP.u.cu, cu); gl.uniform3fv(sprP.u.cam, e); gl.uniform1f(sprP.u.cover, cover);
+      gl.useProgram(sprP.p); gl.uniformMatrix4fv(sprP.u.vp, false, VP); gl.uniform3fv(sprP.u.cr, cr); gl.uniform3fv(sprP.u.cu, cu); gl.uniform3fv(sprP.u.cam, e); gl.uniform1f(sprP.u.cover, cover); gl.uniform1f(sprP.u.fxTime,T); uploadLights(sprP,cam.tgt);
       gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STREAM_DRAW); disableAll();
       bindAttr(sprP, 'c', 3, 44, 0); bindAttr(sprP, 'k', 2, 44, 12); bindAttr(sprP, 'col', 4, 44, 20); bindAttr(sprP, 'sz', 2, 44, 36); gl.drawArrays(gl.TRIANGLES, 0, list.length * 6);
     };
     gl.blendFunc(gl.ONE, gl.ONE); spriteDraw(glow, s => s.kind ?? 0); spriteDraw(rings, () => 1);
-    smoke.sort((a, b) => len(sub(b.p, ec)) - len(sub(a.p, ec)));
+    smoke.sort((a,b)=>dot(sub(gl3(b.p),e),cf)-dot(sub(gl3(a.p),e),cf));
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); spriteDraw(smoke, s => s.kind);
     gl.disable(gl.BLEND); gl.depthMask(true);
+    window.__vfxAudit={time:T,lights:lights.length,glow:glow.length,smoke:smoke.filter(x=>x.kind===2).length};
     if (!minimalUI) placeLabels(labels, VP, f);
   }
 

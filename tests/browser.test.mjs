@@ -125,6 +125,14 @@ try{
   assert.equal(await toggle.getAttribute('aria-pressed'),'true');
   await page.keyboard.press('Escape');
   assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  // Scrub to a recorded visual event; compile and execute the new shaders at the event time.
+  const fxTime=await page.evaluate(()=>{const m=window.__match;const e=m.events.find(x=>x.type==='destroyed');return e?Math.min(m.frames.at(-1).t,e.t+.4):null;});
+  if(fxTime!==null){
+    await page.evaluate(time=>window.__setTime(time),fxTime);
+    await page.waitForFunction(time=>Math.abs((window.__vfxAudit?.time??-100)-time)<.05&&window.__vfxAudit.lights>0&&window.__vfxAudit.glow>0&&window.__vfxAudit.smoke>0,fxTime,{timeout:30000});
+    const fxShot=await page.screenshot();assert.ok(fxShot.length>20000);
+    await mkdir(resolve(root,'dist/battle-audit'),{recursive:true});await writeFile(resolve(root,'dist/battle-audit/vfx-mobile.png'),fxShot);
+  }
   await page.waitForTimeout(1500);
   const shot=await page.screenshot();assert.ok(shot.length>20000);
   await mkdir(resolve(root,'dist/battle-audit'),{recursive:true});await writeFile(resolve(root,'dist/battle-audit/battle3d-mobile.png'),shot);
