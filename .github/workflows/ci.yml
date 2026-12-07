@@ -12,6 +12,15 @@ jobs:
           node-version: '22'
       - run: npm test
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sky-site-with-registry
+          path: |
+            dist/index.html
+            dist/battle.html
+            dist/battle-lite.html
+            dist/league-registry.json
+          if-no-files-found: error
       - run: npm run sdk:pack
       - run: npm run sdk:test
       - run: npm install --no-save --package-lock=false playwright@1.56.1
