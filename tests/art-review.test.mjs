@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {inspectArt,verifyArtPlan,artReviewStatus,ART_GATES} from '../sdk/art-review.mjs';
+import {collectArtReviews} from '../scripts/art-review.mjs';
+// Abstract calibration geometry only, never a real entry or a vessel design.
+const box=(id,min,max)=>({id,parent:null,pivot:[0,0,0],material:'body',vertices:[min,[max[0],min[1],min[2]],[min[0],max[1],min[2]],max],triangles:[[0,1,2],[1,2,3]]});
+const region=(id,min,max)=>({id,purpose:'Calibration volume '+id,bounds:{min,max},part_ids:[id]});
+const regions=[region('a',[-150,-10,0],[-50,10,10]),region('b',[-50,-20,0],[50,20,15]),region('c',[50,-10,0],[150,10,10])];
+const plan={schema:'sky-scale-plan/1',flagship_id:'calibration',concept:'Calibration volumes only',dimension_rationale:'Known test dimensions only',dimensions:[300,40,15],regions,anchors:[{id:'cue-a',region:'a',kind:'door',height:2.1,rationale:'Calibration scale cue',part_ids:['cue-a']},{id:'cue-c',region:'c',kind:'rail',height:1.05,rationale:'Calibration scale cue',part_ids:['cue-c']}]};
+const nation={name:'Calibration fixture',hulls:[{id:'calibration',name:'Calibration',role:'flagship',scale:1,forward:'+x',visual:{displayName:'Calibration only',parts:[...regions.map(r=>box(r.id,r.bounds.min,r.bounds.max)),box('cue-a',[-100,9,1],[-99,10,3.1]),box('cue-c',[99,9,1],[100,10,2.05])]}}]};
+const item={key:'calibration--'+'a'.repeat(64),nation_sha256:'b'.repeat(64),nation,agent:{model:'fixture'}};
+const good=inspectArt(nation),evidence=verifyArtPlan(plan,nation),hash=createHash('sha256').update(JSON.stringify(plan)).digest('hex');
+assert.equal(good.issues.length,0);assert.deepEqual(good.hulls[0].dimensions,[300,40,15]);assert.equal(evidence.regions,3);
+const p={ok:true,sha256:hash,...evidence},record={schema:'sky-art-review/1',key:item.key,nation_sha256:item.nation_sha256,plan_sha256:hash,decision:'approved',reviewer:'Host calibration reviewer',notes:'Independent calibration review',gates:Object.fromEntries(ART_GATES.map(k=>[k,'pass'])),preview:'webgl'};
+assert.equal(artReviewStatus(item,good,p,null).state,'unreviewed');
+assert.equal(artReviewStatus(item,good,p,record).state,'approved');
+assert.equal(artReviewStatus(item,good,{ok:false},record).state,'unreviewed');
+assert.equal(artReviewStatus(item,good,{...p,sha256:'wrong'},record).state,'unreviewed');
+assert.equal(artReviewStatus(item,good,p,{...record,nation_sha256:'wrong'}).state,'unreviewed');
+assert.equal(artReviewStatus(item,good,p,{...record,preview:'flat-fallback'}).state,'unreviewed');
+assert.equal(artReviewStatus(item,good,p,{...record,gates:{...record.gates,scale:'unverified'}}).state,'unreviewed');
+assert.equal(artReviewStatus(item,good,p,{...record,decision:'needs-revision'}).state,'needs-revision');
+const bad=structuredClone(nation);bad.hulls[0].scale=10;assert.throws(()=>verifyArtPlan(plan,bad));assert.ok(inspectArt(bad).issues.length);
+bad.hulls[0].scale=1;bad.hulls[0].visual.parts[0].vertices[2]=bad.hulls[0].visual.parts[0].vertices[0];assert.ok(inspectArt(bad).issues.some(x=>x.code==='degenerate'));
+const moved=structuredClone(nation);moved.hulls[0].visual.parts[3].pivot=[100,50,10];assert.throws(()=>verifyArtPlan(plan,moved));
+assert.throws(()=>verifyArtPlan({...plan,regions:[regions[0],regions[1],{...regions[2],part_ids:['a']}]},nation));
+const root=await mkdtemp(join(tmpdir(),'sky-art-review-'));
+try{
+ await mkdir(join(root,'plans'));await mkdir(join(root,'reviews'));const registry={entries:[item],rejected:[]};
+ assert.equal((await collectArtReviews(registry,root)).reviews[0].status.state,'unreviewed');
+ await writeFile(join(root,'plans',item.key+'.json'),JSON.stringify(plan));await writeFile(join(root,'plans',item.key+'.lock.json'),JSON.stringify({schema:'sky-scale-lock/1',sha256:hash}));
+ await writeFile(join(root,'reviews',item.key+'.json'),JSON.stringify(record));
+ assert.equal((await collectArtReviews(registry,root)).reviews[0].status.state,'approved');
+ await writeFile(join(root,'plans',item.key+'.lock.json'),JSON.stringify({schema:'sky-scale-lock/1',sha256:'wrong'}));
+ assert.equal((await collectArtReviews(registry,root)).reviews[0].status.state,'unreviewed');
+}finally{await rm(root,{recursive:true,force:true});}
+console.log('Visual review, scale plan, stale decisions, and sidecar workflow passed');
