@@ -238,7 +238,8 @@ try{
   await missionPage.waitForFunction(()=>window.__battleReady===true,null,{timeout:180000});
   await missionPage.waitForFunction(()=>document.querySelectorAll('.mission-line').length===2);
   const missionInfo=await missionPage.evaluate(()=>{const m=window.__match;window.__setTime(m.verdict.t);return {ruleset:m.ruleset,stations:m.delivery.stations.length,reason:m.verdict.reason,states:m.frames.at(-1).delivery};});
-  assert.ok(missionInfo.ruleset.startsWith('SKY-DELIVERY 1.1'));assert.equal(missionInfo.stations,2);assert.ok(missionInfo.reason.startsWith('delivery '));assert.equal(missionInfo.states.length,2);
+  assert.ok(missionInfo.ruleset.startsWith('SKY-SERVICE 1.0'));assert.equal(missionInfo.stations,2);assert.ok(missionInfo.reason.startsWith('delivery '));assert.equal(missionInfo.states.length,2);assert.ok(missionInfo.states.every(m=>m.service.tasks.length===3));
+  assert.equal(await missionPage.locator('.service-tasks span').count(),6);
   await missionPage.waitForFunction(()=>document.querySelector('#verdict').textContent.length>0);
   await missionPage.waitForFunction(()=>window.__coastAudit?.meshes===2&&window.__coastAudit.triangles>10000);
   await missionPage.evaluate(()=>{window.__setTime(0);});
