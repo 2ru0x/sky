@@ -20,6 +20,8 @@ jobs:
             dist/battle.html
             dist/battle-lite.html
             dist/league-registry.json
+            dist/review.html
+            dist/art-review.json
           if-no-files-found: error
       - run: npm run sdk:pack
       - run: npm run sdk:test
