@@ -1,3 +1,4 @@
+import {cosmeticPoseState,visualPartFrames,visualDynamicParts} from './visual-pose.mjs';
 import {buildCoastMesh,coastHeight} from './coast.mjs';
 // SKY-BAT real-time 3D spectator. Presentation only: everything drawn here is derived from the
 // deterministic replay (frames, shot table, events) produced by engine/battle.mjs. Nothing feeds back.
@@ -246,34 +247,18 @@ void main(){
     return out;
   }
   function upload(arr) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return {b, n: arr.length / 6}; }
-  function jointMatrix(rig, id, aim, memo) {   // joint frame -> visual frame (3x3 + t), same order as poseVisual
-    if (memo.has(id)) return memo.get(id);
-    const j = rig.joints.find(x => x.id === id); let R = [1, 0, 0, 0, 1, 0, 0, 0, 1], t=[0,0,0];
-    for (const m of j.motions) {
-      const val = m.channel === 'aim' ? clamp(aim?.[j.id] ?? 0, Math.min(...m.range), Math.max(...m.range)) : m.range[0] + (m.range[1] - m.range[0]) * (m.channel === 'flap' || m.channel === 'door' ? 0 : 0);
-      if(m.type==='rotate'){const Q=rotAxis(m.axis,val);R=m3(Q,R);t=ap3(Q,t);}else t=add(t,mul(m.axis,val));
-    }
-    t=add(t,j.pivot);
-    if (j.parent !== null) { const P = jointMatrix(rig, j.parent, aim, memo); R = m3(P.R, R); t = add(ap3(P.R, t), P.t); }
-    const out = {R, t}; memo.set(id, out); return out;
-  }
   function buildShips() {
     for (const s of ships) for (const g of s.groups) gl.deleteBuffer(g.buf.b);
     ships = match.units.map(u => {
       const hull = hullOf(u), sc = hull.scale ?? 1, fw = hull.forward ?? '+x', vis = hull.visual;
       const groups = [];
-      // static geometry: posed at rest (course phase) in the authored frame; the model matrix applies forward + scale
-      const byMat = new Map(), localParts=new Map();
-      for(const p of vis.parts){
-        const parent=localParts.get(p.parent),joint=p.joint??parent?.joint??null;
-        const local=v=>{const q=p.binding?ap3(rotAxis(p.binding.axis,p.binding.range[0]),v):v;const translated=add(q,p.pivot);return parent?.joint?parent.transform(translated):translated;};
-        localParts.set(p.id,{joint,transform:local});
-      }
-      for (const p of poseVisual(vis, {phase: 'course'})) { if (localParts.get(p.id).joint) continue; const L = byMat.get(p.material) ?? []; for (const t of p.triangles) L.push(t.map(i => p.vertices[i])); byMat.set(p.material, L); }
-      for (const [mat, tris] of byMat) groups.push({mat, joint: null, buf: upload(faceArrays(tris))});
-      for(const p of vis.parts){const a=localParts.get(p.id);if(!a.joint)continue;const tris=p.triangles.map(t=>t.map(i=>a.transform(p.vertices[i])));groups.push({mat:p.material,joint:a.joint,buf:upload(faceArrays(tris))});}
+      // Keep static batches; articulated descendants retain authored local geometry.
+      const byMat=new Map(),dynamic=visualDynamicParts(vis),rest=poseVisual(vis,{phase:'course'});
+      for(const p of rest){if(dynamic.has(p.id))continue;const L=byMat.get(p.material)??[];for(const t of p.triangles)L.push(t.map(i=>p.vertices[i]));byMat.set(p.material,L);}
+      for(const [mat,tris] of byMat)groups.push({mat,part:null,buf:upload(faceArrays(tris))});
+      for(const p of vis.parts)if(dynamic.has(p.id))groups.push({mat:p.material,part:p.id,buf:upload(faceArrays(p.triangles.map(t=>t.map(i=>p.vertices[i]))))});
       const hb = toHullFrameMatrix(fw, sc);
-      return {u, hull, groups, hb, radius: Math.max(...u.hit.semi), texScale: 0.42 / sc};
+      return {u, hull, groups, hb, dynamic, radius: Math.max(...u.hit.semi), texScale: 0.42 / sc};
     });
   }
   function toHullFrameMatrix(fw, sc) {   // 3x3 applying toHullFrame() then scale
@@ -493,11 +478,11 @@ void main(){
       const i = s.u.index, h = fxWreck(match, i, T, f.hulls[i]), td = fx.deaths.get(i);
       if (!h.alive && h.p[2] <= 0.5) continue;
       uploadLights(shipP,h.p);
-      const Rw = m3(W2G, attitude(h)), model = M4.from3(m3(Rw, s.hb), gl3(h.p)), aim = aimState(s.u, f.hulls[i]).aim, memo = new Map();
+      const Rw = m3(W2G, attitude(h)), model = M4.from3(m3(Rw, s.hb), gl3(h.p)), pose=cosmeticPoseState(f.hulls[i],T,aimState(s.u,f.hulls[i]).aim), frames=s.dynamic.size?visualPartFrames(s.hull.visual,pose):null;
       gl.uniform1f(shipP.u.damage, h.alive ? clamp(1 - h.hp / s.u.hpMax, 0, 1) * 0.9 : 1); gl.uniform1f(shipP.u.alpha, 1); gl.uniform1f(shipP.u.flash, 0); gl.uniform1f(shipP.u.texScale, s.texScale);
       for (const g of s.groups) {
         let M = model;
-        if (g.joint) { const J = jointMatrix(s.hull.visual.rig, g.joint, aim, memo); M = M4.mul(model, M4.from3(J.R, J.t)); }
+        if(g.part){const J=frames.get(g.part);M=M4.mul(model,M4.from3(J.R,J.t));}
         const fin = SURFACES[g.mat] ?? SURFACES.body;
         gl.uniformMatrix4fv(shipP.u.model, false, M); gl.uniform3fv(shipP.u.base, fin.base); for (const k of ['rough', 'metal', 'wear', 'detail', 'skin']) gl.uniform1f(shipP.u[k], fin[k]);
         gl.bindBuffer(gl.ARRAY_BUFFER, g.buf.b); disableAll(); bindAttr(shipP, 'pos', 3, 24, 0); bindAttr(shipP, 'nrm', 3, 24, 12); gl.drawArrays(gl.TRIANGLES, 0, g.buf.n);
@@ -536,6 +521,7 @@ void main(){
     smoke.sort((a,b)=>dot(sub(gl3(b.p),e),cf)-dot(sub(gl3(a.p),e),cf));
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); spriteDraw(smoke, s => s.kind);
     gl.disable(gl.BLEND); gl.depthMask(true);
+    window.__poseAudit={time:T,animatedParts:ships.reduce((sum,s)=>sum+s.dynamic.size,0)};
     window.__vfxAudit={time:T,lights:lights.length,glow:glow.length,smoke:smoke.filter(x=>x.kind===2).length};
     if (!minimalUI) placeLabels(labels, VP, f);
   }
