@@ -109,7 +109,7 @@ try{
  // SKY-BAT 3D spectator: loads the embedded fleets, runs the match, renders a mid-battle frame with no page errors.
  {
   const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(pathToFileURL(resolve(root,'dist/battle.html')).href);
+  await page.goto('http://127.0.0.1:'+server.address().port+'/dist/battle.html');
   await page.waitForFunction(()=>window.__battleReady===true,null,{timeout:180000});
   const info=await page.evaluate(()=>{document.getElementById('play').click();window.__setTime(95);const m=window.__match;return {frames:m.frames.length,shots:m.shots.length,verdict:m.verdict,counts:Object.values(m.units.reduce((c,u)=>(c[u.team]=(c[u.team]??0)+1,c),{})).sort((a,b)=>a-b)};});
   assert.ok(info.frames>60&&info.shots>0&&info.verdict);
@@ -143,12 +143,13 @@ try{
   const entries=[['submission.json',JSON.stringify(meta)],['nation.json',JSON.stringify(candidate)]];
   const zip=leagueZip(entries);
   await page.locator('#league-open').click();
+  const initialRegistryCount=await page.locator('#league-left option').count();
   await page.locator('#league-import').setInputFiles({name:'invalid.zip',mimeType:'application/zip',buffer:leagueZip([entries[0],['../nation.json',entries[1][1]]])});
   await page.waitForFunction(()=>document.querySelector('#league-status').dataset.error==='true');
-  assert.equal(await page.locator('#league-left option').count(),4);
+  assert.equal(await page.locator('#league-left option').count(),initialRegistryCount);
   await page.locator('#league-import').setInputFiles({name:'entry.zip',mimeType:'application/zip',buffer:zip});
   await page.waitForFunction(()=>document.querySelector('#league-status').textContent.includes('entry.zip: 등록됨'),null,{timeout:60000});
-  assert.equal(await page.locator('#league-left option').count(),5);
+  assert.equal(await page.locator('#league-left option').count(),initialRegistryCount+1);
   const key=await page.locator('#league-left').inputValue();assert.match(key,/^league-test--[a-f0-9]{64}$/);
   await page.locator('#league-right').selectOption(key);assert.equal(await page.locator('#league-start').isDisabled(),true);
   await page.locator('#league-right').selectOption('demo-fronsen');assert.equal(await page.locator('#league-start').isDisabled(),true);
@@ -164,10 +165,17 @@ try{
   assert.equal(await page.locator('#league-left').inputValue(),key);
   await page.locator('#league-import').setInputFiles({name:'duplicate.zip',mimeType:'application/zip',buffer:zip});
   await page.waitForFunction(()=>document.querySelector('#league-status').textContent.includes('이미 등록된 제출'),null,{timeout:60000});
-  assert.equal(await page.locator('#league-left option').count(),5);
+  assert.equal(await page.locator('#league-left option').count(),initialRegistryCount+1);
   const feedback=page.waitForEvent('download');await page.locator('#league-export').click();const saved=await feedback;
   const receipt=JSON.parse(await readFile(await saved.path(),'utf8'));assert.equal(receipt.schema,'sky-feedback/1');assert.equal(receipt.participants[0].agent.model,'fixture-model');assert.equal(receipt.participants[0].nation_id,'league-test');assert.ok(receipt.verdict);
   await page.locator('#league-close').click();
-  assert.deepEqual(errors,[]);await page.close();console.log('3D battle spectator and Open League ZIP selection passed');
+  await page.reload();
+  await page.waitForFunction(()=>window.__battleReady===true,null,{timeout:180000});
+  await page.locator('#league-open').click();
+  assert.equal(await page.locator('#league-left option').count(),initialRegistryCount+1);
+  assert.equal(await page.locator('#league-left option').evaluateAll((els,k)=>els.some(e=>e.value===k),key),true);
+  await page.locator('#league-clear-local').click();
+  await page.waitForFunction(()=>document.querySelector('#league-registry-note').textContent.includes('로컬 저장 삭제됨'));
+  assert.deepEqual(errors,[]);await page.close();console.log('3D battle spectator, Open League ZIP selection and local reload passed');
  }
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
