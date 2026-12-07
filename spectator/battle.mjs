@@ -17,7 +17,7 @@ async function main() {
   function run() {
     $('status').textContent = '시뮬레이션 중…';
     const t0 = performance.now();
-    match = simulateBattle(pair, {seed: Number($('seed').value) >>> 0, swap: $('swap').checked});
+    match = simulateBattle(pair, {seed: Number($('seed').value) >>> 0, swap: $('swap').checked, arcadeMotion:new URLSearchParams(location.search).get('motion')!=='legacy'});
     $('status').textContent = `${match.shots.length.toLocaleString()}발 · ${Math.round(performance.now() - t0)} ms`;
     $('time').max = match.frames.at(-1).t; T = 0;
     $('follow').replaceChildren(new Option('전장 전체', 'fit'), ...match.units.map(u => new Option(u.name + ' 추적', String(u.index))));
