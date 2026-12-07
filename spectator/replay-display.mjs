@@ -25,3 +25,16 @@ export function replayMissionDisplay(m){
 export function replayVisualReceipt({time,seed,ruleset,viewport,camera,animatedParts,drawSamples}){
  return {schema:'sky-replay-visual/1',time,seed,ruleset,viewport:{...viewport},camera:{mode:camera.mode,position:camera.position.slice(),lookAt:camera.lookAt.slice()},animatedParts,timing:reviewRenderStats(drawSamples),timingScope:'CPU wall time for scene draw; not GPU frame time',visualApproval:'not evaluated'};
 }
+
+// Arbitrary accent meshes are display indicators only. Never derive gameplay from geometry.
+export function replayModuleBindings(visual){
+ const ids=visual.parts.filter(p=>p.material==='accent').map(p=>p.id).sort().slice(0,3);
+ return new Map(ids.map((id,i)=>[id,['register','inspect','confirm'][i]]));
+}
+export function replayModuleTint(base,module,time){
+ if(!module||module.state==='ready')return base.slice();
+ if(module.state==='offline'||module.state==='unavailable')return base.map(x=>x*.4);
+ const color=module.state==='complete'?[.32,.72,.5]:[.28,.72,.9];
+ const blend=module.state==='complete'?.5:.35+.15*Math.sin(time*3);
+ return base.map((x,i)=>x*(1-blend)+color[i]*blend);
+}
