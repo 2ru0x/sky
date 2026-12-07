@@ -22,7 +22,7 @@ for(const item of leagueRegistry.entries)item.artReview=artRegistry.reviews.find
 await writeFile(new URL('../dist/league-registry.json',import.meta.url),JSON.stringify(leagueRegistry));
 await writeFile(new URL('../dist/art-review.json',import.meta.url),JSON.stringify(artRegistry,null,2));
 const artData={...artRegistry,entries:leagueRegistry.entries.map(e=>({key:e.key,nation_sha256:e.nation_sha256,agent:e.agent,nation:{id:e.nation.id,name:e.nation.name,hulls:e.nation.hulls.map(h=>({id:h.id,name:h.name,role:h.role,scale:h.scale,forward:h.forward,visual:h.visual}))}}))};
-const artPaths=['sdk/visual.mjs','sdk/art-review.mjs','spectator/atmosphere.mjs','spectator/surface.mjs','spectator/render.mjs','spectator/art-review-ui.mjs'];
+const artPaths=['sdk/visual.mjs','sdk/art-review.mjs','spectator/atmosphere.mjs','spectator/surface.mjs','spectator/render.mjs','spectator/visual-pose.mjs','spectator/review-pose.mjs','spectator/art-review-ui.mjs'];
 const artCode=(await Promise.all(artPaths.map(read))).map(s=>s.replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'')).join('\n');
 await writeFile(new URL('../dist/review.html',import.meta.url),(await read('spectator/art-review.html')).replace('<script type="module" src="./art-review-ui.mjs"></script>',()=>'<script>const ART_REVIEW_DATA='+JSON.stringify(artData).replace(/</g,'\\u003c')+';\n'+artCode.replace(/<\/script/gi,'<\\/script')+'</script>'));
 console.log('Open League registry: '+leagueRegistry.entries.length+' accepted, '+leagueRegistry.rejected.length+' rejected');
