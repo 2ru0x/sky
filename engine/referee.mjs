@@ -5,8 +5,8 @@ import {sportPolicy,chooseSportAction} from './policy.mjs';
 import {newInspection,inspectionStep,inspectionValid} from './inspection.mjs';
 import {assessExhibition} from './exhibition.mjs';
 import {newEncounter,stepEncounter} from './encounter.mjs';
-export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true}={}){
- if(typeof inspectionFaults!=="boolean"||!Array.isArray(nations)||nations.length!==2||nations[0].id===nations[1].id||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw Error("invalid match");
+export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true,pacedMotion=false}={}){
+ if(typeof pacedMotion!=="boolean"||typeof inspectionFaults!=="boolean"||!Array.isArray(nations)||nations.length!==2||nations[0].id===nations[1].id||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw Error("invalid match");
  assertFleetProfile(nations);
  const teams=nations.map((n,i)=>({id:n.id,name:n.name,used:validateNation(n),side:swap?1-i:i,hulls:n.hulls.map(h=>({id:h.id,name:h.name,role:h.role,parts:h.parts.slice(),...initInventory(h.supplies??0),progress:0,energy:100,integrity:100,speed:0,gate:0,inspection:newInspection(),docked:false,retired:false,phase:"course",policy:sportPolicy(h),action:"course",pendingService:false,preference:n.preference}))}));
  let r=seed>>>0;const rand=()=>{r=(Math.imul(r,1664525)+1013904223)>>>0;return r/4294967296;};
@@ -32,7 +32,8 @@ export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true}={}
     const pace=(h.preference==="swift"?1.10:h.preference==="reserve"?.93:1)+.04*(count("drive")-1)+.015*count("flow");
     h.phase=h.progress>=97?"terminal":"course";
     // These are scalar board-game states, not physical flight controls.
-    if(action==="pause"||action==="service"||action==="inactive")h.speed=0;
+    if(pacedMotion){const next=sportPaceStep(h,action,pace);h.speed=next.speed;h.progress=next.progress;}
+    else if(action==="pause"||action==="service"||action==="inactive")h.speed=0;
     else {h.speed+=((h.phase==="terminal"?.45:pace)-h.speed)*.12;h.progress=clamp(h.progress+h.speed*.105,0,100);}
     const cost=action==="inactive"?0:action==="pause"||action==="service"?.012:(.026+h.speed*.013)/(1+.23*count("reserve"));
     let credit=0;
@@ -64,14 +65,25 @@ export function simulate(nations,{seed=1729,swap=false,inspectionFaults=true}={}
   if(aw&&bw){const winner=a.docked&&b.docked?encounter.winner:null;verdict={winner,reason:winner===null?"simultaneous":"encounter tiebreak",t};}else if(aw||bw)verdict={winner:teams[aw?0:1].id,reason:teams[aw?0:1].hulls.find(h=>h.role==="flagship").docked?"docking":"retirement",t};else if(t===2100)verdict={winner:null,reason:"timeout",t};
   if(t%5===0||verdict||events.at(-1)?.t===t)save(t,weather);if(verdict)break;
  }
- return {version:2,seed,swap,inspectionFaults,exhibitions:nations.map(n=>({id:n.id,...assessExhibition(n.research)})),teams:teams.map(({id,name,used,side})=>({id,name,used,side})),verdict,frames,events};
+ return {version:2,seed,swap,inspectionFaults,...(pacedMotion?{motionModel:'sport-pace/1'}:{}),exhibitions:nations.map(n=>({id:n.id,...assessExhibition(n.research)})),teams:teams.map(({id,name,used,side})=>({id,name,used,side})),verdict,frames,events};
 }
 
 // A first round is the existing two-leg, same-seed, swapped-end format.
 // Each leg is independently adjudicated; report the tally without a new tie-break rule.
-export function simulateRound(nations,{seed=1729,inspectionFaults=true}={}){
- const legs=[simulate(nations,{seed,swap:false,inspectionFaults}),simulate(nations,{seed,swap:true,inspectionFaults})];
+export function simulateRound(nations,{seed=1729,inspectionFaults=true,pacedMotion=false}={}){
+ const legs=[simulate(nations,{seed,swap:false,inspectionFaults,pacedMotion}),simulate(nations,{seed,swap:true,inspectionFaults,pacedMotion})];
  const wins=Object.fromEntries(legs[0].teams.map(t=>[t.id,0]));let draws=0;
  for(const leg of legs){if(leg.verdict.winner===null)draws++;else wins[leg.verdict.winner]++;}
  return {version:1,seed,legs,wins,draws};
+}
+
+// Scalar fictional race progression only. No physical forces, airframe or combat interaction.
+export function sportPaceStep(h,action,pace){
+ const stopped=h.docked||h.retired||action==='inactive'||action==='service'||h.progress>=100;
+ if(stopped)return {speed:0,progress:h.progress};
+ const target=action==='pause'?0:h.phase==='terminal'?.45:pace;
+ const previous=h.speed;
+ const speed=previous+clamp(target-previous,-.16,.08);
+ const progress=clamp(h.progress+(previous+speed)*.0525,0,100);
+ return {speed:progress===100?0:speed,progress};
 }
