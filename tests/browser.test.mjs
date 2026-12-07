@@ -26,6 +26,35 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser;
 try{
  browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ // Exercise host review with an abstract decorative assembly, not a participant model.
+ {
+  const reviewPage=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true}),reviewErrors=[];
+  reviewPage.on('pageerror',e=>reviewErrors.push(e.message));
+  const key='display-calibration',visual={displayName:'Display calibration',parts:[
+   {id:'base',parent:null,pivot:[0,0,0],vertices:[[-2,-1,0],[2,-1,0],[0,1,0]],triangles:[[0,1,2]],material:'body'},
+   {id:'panel',parent:'base',pivot:[0,0,1],vertices:[[0,0,0],[2,0,0],[0,0,2]],triangles:[[0,1,2]],material:'accent',binding:{channel:'decorative',axis:[0,1,0],range:[0,70]}}
+  ]},data={entries:[{key,agent:{model:'fixture'},nation:{name:'Display calibration',hulls:[{id:'display',name:'Display',scale:1,visual}]}}],reviews:[{key,plan:{ok:false},inspection:{hulls:[{id:'display'}],issues:[]},status:{state:'unreviewed',reason:'fixture'}}],rejected:[]};
+  const pageHtml=await readFile(resolve(root,'dist/review.html'),'utf8');
+  assert.ok(pageHtml.includes('<script>const ART_REVIEW_DATA='));
+  await reviewPage.route('**/dist/review.html',route=>route.fulfill({contentType:'text/html',body:pageHtml.replace(/<script>const ART_REVIEW_DATA=[^\n]*;\n/,()=>'<script>const ART_REVIEW_DATA='+JSON.stringify(data)+';\n')}));
+  await reviewPage.goto('http://127.0.0.1:'+server.address().port+'/dist/review.html');
+  await reviewPage.locator('#queue button').click();
+  await reviewPage.waitForFunction(()=>document.querySelector('#iso').dataset.surfaceRenderer==='webgl');
+  const rest=await reviewPage.locator('#iso').evaluate(c=>c.toDataURL());
+  await reviewPage.locator('[data-pose="middle"]').click();
+  await reviewPage.locator('[data-pose="full"]').click();
+  assert.equal(await reviewPage.locator('[data-pose="full"]').getAttribute('aria-pressed'),'true');
+  assert.ok((await reviewPage.locator('#pose-result').textContent()).includes('3/3'));
+  assert.notEqual(await reviewPage.locator('#iso').evaluate(c=>c.toDataURL()),rest);
+  await reviewPage.locator('[data-pose="rest"]').click();
+  assert.equal(await reviewPage.locator('#iso').evaluate(c=>c.toDataURL()),rest);
+  assert.equal(await reviewPage.locator('#approve').isDisabled(),true);
+  const feedback=reviewPage.waitForEvent('download');await reviewPage.locator('#feedback').click();
+  const receipt=JSON.parse(await readFile(await (await feedback).path(),'utf8'));
+  assert.equal(receipt.sessionPoseEvidence.display.full.renderer,'webgl');
+  assert.deepEqual(reviewErrors,[]);await reviewPage.close();
+ }
+
  for(const [name,url] of [['standalone',pathToFileURL(resolve(root,'dist/index.html')).href],['modules','http://127.0.0.1:'+server.address().port+'/spectator/index.html']]){
   const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
