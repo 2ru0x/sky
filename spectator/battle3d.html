@@ -34,6 +34,16 @@ input[type=range]{flex:1;min-width:120px;accent-color:#d8e4e8}
 body:not(.ui-minimal) #ui-toggle{top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 108px)}
 .ui-minimal .top,.ui-minimal .feed,.ui-minimal #labels,.ui-minimal .bottom{display:none!important}
 @media (max-width:640px){body:not(.ui-minimal) #ui-toggle{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 148px)}}
+
+#league-dialog{width:min(480px,calc(100% - 24px));max-height:90dvh;overflow:auto;color:#e4eaec;background:#151c21;border:1px solid #ffffff24;border-radius:16px;padding:20px;box-shadow:0 16px 70px #0009}
+#league-dialog::backdrop{background:#070b10b5;backdrop-filter:blur(5px)}
+#league-dialog h2{margin:0;font-size:20px;letter-spacing:-.04em}#league-dialog p{margin:6px 0 16px;color:#a9b7c0}
+.league-head,.league-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.league-field{display:grid;gap:5px;margin:14px 0}.league-field select{width:100%;min-width:0}.league-field small{color:#a8b6bc;overflow-wrap:anywhere}
+#league-import{display:block;width:100%;font:inherit;color:#b9c6cb;margin:8px 0}
+#league-status{min-height:28px;white-space:pre-wrap;overflow-wrap:anywhere;color:#9bb8c8;margin:12px 0}
+#league-status[data-error=true]{color:#ffb4a6}#league-start{background:#dfe9ed;color:#152128;font-weight:650}#league-start:disabled{opacity:.38}
+@media(max-width:420px){#league-dialog{padding:16px}.league-actions{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -47,12 +57,21 @@ body:not(.ui-minimal) #ui-toggle{top:auto;bottom:calc(max(10px,env(safe-area-ins
 <div id="labels"></div>
 <div class="bottom">
   <div class="row"><button id="play">⏸</button><select id="speed"><option value="1">1×</option><option value="4">4×</option><option value="8" selected>8×</option><option value="16">16×</option><option value="32">32×</option></select><input id="time" type="range" min="0" max="3600" step="0.1" value="0"><button id="next" title="다음 사건">⏭ 사건</button></div>
-  <div class="row"><select id="cam"><option value="director">감독 카메라</option><option value="chase">추적</option><option value="orbit">자유 궤도</option><option value="tactical">전술 조감</option></select><select id="focus"></select><span class="hint">시드</span><input id="seed" type="number" value="1729" min="0" max="4294967295" style="width:96px"><label class="hint"><input type="checkbox" id="swap"> 진영 교대</label><button id="rerun">다시 시뮬레이션</button><a class="hint" href="battle-lite.html" style="color:#9fb0b6">2D 판정 화면</a></div>
+  <div class="row"><select id="cam"><option value="director">감독 카메라</option><option value="chase">추적</option><option value="orbit">자유 궤도</option><option value="tactical">전술 조감</option></select><select id="focus"></select><span class="hint">시드</span><input id="seed" type="number" value="1729" min="0" max="4294967295" style="width:96px"><label class="hint"><input type="checkbox" id="swap"> 진영 교대</label><button id="league-open" type="button">참가국</button><button id="rerun">다시 시뮬레이션</button><a class="hint" href="battle-lite.html" style="color:#9fb0b6">기존 2D 시연</a></div>
 </div>
 <button id="ui-toggle" type="button" aria-label="UI 숨기기" aria-pressed="false" title="UI 숨기기 (H)">
 <svg class="hide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 12h8"/></svg>
 <svg class="show-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 12h8M12 8v8"/></svg>
 </button>
+<dialog id="league-dialog" aria-labelledby="league-title">
+  <div class="league-head"><h2 id="league-title">SKY Open League</h2><button id="league-close" type="button" aria-label="닫기">닫기</button></div>
+  <p>제출 ZIP을 등록하고 같은 프로필의 두 국가를 선택해. 기존 복제 시연과 원본 리그는 별도야.</p>
+  <label class="league-field">참가국 A<select id="league-left"></select><small id="league-left-detail"></small></label>
+  <label class="league-field">참가국 B<select id="league-right"></select><small id="league-right-detail"></small></label>
+  <label for="league-import">SKY-SUBMISSION.zip 등록 (현재 탭)</label><input type="file" id="league-import" accept=".zip,application/zip" multiple>
+  <div id="league-status" role="status" aria-live="polite"></div>
+  <div class="league-actions"><button id="league-export" type="button">경기 피드백 JSON</button><button id="league-start" type="button">선택한 국가로 시작</button></div>
+</dialog>
 <div id="loading">교전 시뮬레이션 중…</div>
 <script type="module" src="./battle3d.mjs"></script>
 </body>
