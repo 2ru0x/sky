@@ -1,4 +1,4 @@
-import {newServiceProtocol,advanceServiceProtocol,serviceProtocolSnapshot} from './service-protocol.mjs';
+import {newServiceProtocol,advanceServiceProtocol,serviceProtocolSnapshot,retireArcadeService} from './service-protocol.mjs';
 // SKY-DELIVERY 1.1: a fictional destination display contest.
 // Stations are neutral virtual check-in points, not physical targets.
 // No weapon, detection, combat decision, or real flight model is defined here.
@@ -41,7 +41,7 @@ export function stepDeliveryMission(missions,flags,{t,dt,timeout=false,onEvent=(
     const m=missions[i],f=flags[i],previous=m.status;
     m.distance=deliveryDistance(f.s.pos,m.station);
     if(m.status==='complete'||m.status==='lost')continue;
-    if(!f.alive)m.status='lost';
+    if(!f.alive){m.status='lost';retireArcadeService(m.service);}
     else if(m.service){
       const present=m.distance<=DELIVERY_RULES.radius;
       const changes=advanceServiceProtocol(m.service,{present,dt});
