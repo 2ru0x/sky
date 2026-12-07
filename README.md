@@ -24,3 +24,7 @@ Open the spectator with the two registered manifests. The same seed is used for 
 
 ### Expanded spectator roster
 The 2D/3D spectator starts with an expanded exhibition roster (Arken 9, Fronsen 6), derived without modifying the authored submissions. Extra support craft reuse the original models and are unarmed; the original competition manifests remain available for the original headless fixtures.
+
+
+## Destination objective (SKY-DELIVERY 1.0)
+The default 3D page now uses a fictional neutral-station transfer objective rather than elimination as its verdict. Each flagship follows a shared game course; reaching the marker starts virtual transfer. One flagship loss is not an immediate opponent victory. The authored envelope affects only a provisional dimensionless service-duration score; this is not a physical flight or targeting upgrade. World-space destination rings, event camera, progress HUD and match feedback read the same replay state. Add `?mode=legacy` to the 3D URL to replay the frozen elimination rules. Run `npm run delivery:test` for the objective regression; the existing browser suite checks the new default separately.
