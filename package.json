@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node tests/core.test.mjs && node tests/battle.test.mjs && node tests/stability.test.mjs && node tests/league.test.mjs && node tests/delivery.test.mjs && node tests/art-review.test.mjs && node tests/visual-pose.test.mjs && node tests/exhibition-timeline.test.mjs && node tests/review-capture.test.mjs",
+    "test": "node tests/core.test.mjs && node tests/battle.test.mjs && node tests/stability.test.mjs && node tests/league.test.mjs && node tests/delivery.test.mjs && node tests/art-review.test.mjs && node tests/visual-pose.test.mjs && node tests/exhibition-timeline.test.mjs && node tests/review-capture.test.mjs && node tests/replay-display.test.mjs",
     "battle": "node scripts/battle.mjs",
     "sweep": "node scripts/sweep.mjs",
     "fuzz": "node scripts/fuzz.mjs",
@@ -18,6 +18,7 @@
     "art:test": "node tests/art-review.test.mjs",
     "pose:test": "node tests/visual-pose.test.mjs",
     "exhibition:test": "node tests/exhibition-timeline.test.mjs",
-    "capture:test": "node tests/review-capture.test.mjs"
+    "capture:test": "node tests/review-capture.test.mjs",
+    "replay-display:test": "node tests/replay-display.test.mjs"
   }
 }
