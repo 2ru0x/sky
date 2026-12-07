@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {validateVisual,poseVisual} from '../sdk/visual.mjs';
 import {cosmeticPoseState,visualPartFrames,visualDynamicParts,visualFramePoint} from '../spectator/visual-pose.mjs';
+import {REVIEW_POSES,reviewPoseState,reviewPoseFit,reviewCenteredVisual} from '../spectator/review-pose.mjs';
 import {fxIndex,fxEventUnit} from '../spectator/effects.mjs';
 const part=(id,parent,pivot,extra={})=>({id,parent,pivot,vertices:[[0,0,0],[1,0,0],[0,1,0]],triangles:[[0,1,2]],material:'body',...extra});
 const visual={displayName:'Cosmetic assembly calibration',rig:{joints:[
@@ -26,3 +27,23 @@ assert.deepEqual(cosmeticPoseState({roll:.3,gamma:.1},4),cosmeticPoseState({roll
 const neutral={units:[{team:'a',id:'shared',index:0},{team:'b',id:'shared',index:1}],events:[{team:'a',hull:'shared',type:'destroyed',t:2},{team:'b',hull:'shared',type:'destroyed',t:9}]};
 const original=JSON.stringify(neutral);assert.equal(fxEventUnit(neutral,neutral.events[0]).index,0);assert.equal(fxIndex(neutral).deaths.get(0),2);assert.equal(fxIndex(neutral).deaths.get(1),9);assert.equal(JSON.stringify(neutral),original);
 console.log('Cosmetic pose parity and replay identity passed');
+
+const beforeReview=JSON.stringify(visual),fit=reviewPoseFit(visual);
+assert.equal(fit.vertices,45);
+assert.ok(fit.maxError<1e-9);
+assert.ok(fit.diagonal>0);
+assert.deepEqual(fit,reviewPoseFit(visual));
+const centered=reviewCenteredVisual(visual,fit.center);
+for(const name of REVIEW_POSES){
+ const state=reviewPoseState(name),original=poseVisual(visual,state),translated=poseVisual(centered,state);
+ for(const [i,p] of translated.entries())for(const [j,v] of p.vertices.entries()){
+  assert.ok(v.every((x,k)=>Math.abs(x-(original[i].vertices[j][k]-fit.center[k]))<1e-9));
+  assert.ok(Math.hypot(...v)<=fit.diagonal/2+1e-9);
+ }
+}
+assert.equal(JSON.stringify(visual),beforeReview);
+assert.equal(reviewPoseState('rest').decorative,0);
+assert.equal(reviewPoseState('middle').decorative,.5);
+assert.equal(reviewPoseState('full').decorative,1);
+assert.throws(()=>reviewPoseState('invalid'));
+console.log('Fixed-camera review pose checks passed');
