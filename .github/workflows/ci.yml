@@ -48,3 +48,9 @@ jobs:
           name: battle-3d-render
           path: dist/battle-audit/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: host-visual-review
+          path: dist/review-audit/
+          if-no-files-found: warn
