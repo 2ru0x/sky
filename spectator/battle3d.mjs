@@ -553,7 +553,7 @@ void main(){
   }
   const mmss = t => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
   let lastFeedT = 0;
-  function visualReceipt(time=T){return replayVisualReceipt({time,seed:match.seed,ruleset:match.ruleset,viewport:{width:W,height:Hh},camera:{mode:cam.mode,position:cam.pos,lookAt:cam.tgt},animatedParts:ships.reduce((n,s)=>n+s.dynamic.size,0),drawSamples,missions:sampleBattle(match,time).delivery});}
+  function visualReceipt(time=T){return replayVisualReceipt({time,seed:match.seed,ruleset:match.ruleset,motionModel:match.motionModel,viewport:{width:W,height:Hh},camera:{mode:cam.mode,position:cam.pos,lookAt:cam.tgt},animatedParts:ships.reduce((n,s)=>n+s.dynamic.size,0),drawSamples,missions:sampleBattle(match,time).delivery});}
   function hud(T) {
     const f = sampleBattle(match, T);
     for (const ti of [0, 1]) {
@@ -599,7 +599,7 @@ void main(){
     await new Promise(resolve=>setTimeout(resolve,30));
     try {
       const selectedNations=pair.map(e=>e.nation);
-      const next=simulateBattle(selectedNations,{seed,swap,delivery:params.get('mode')!=='legacy',serviceProtocol:params.get('mode')!=='legacy'&&params.get('mode')!=='delivery',arcadeModules:!['legacy','delivery','service'].includes(params.get('mode'))});
+      const next=simulateBattle(selectedNations,{seed,swap,delivery:params.get('mode')!=='legacy',serviceProtocol:params.get('mode')!=='legacy'&&params.get('mode')!=='delivery',arcadeModules:!['legacy','delivery','service'].includes(params.get('mode')),arcadeMotion:params.get('motion')==='arcade'||(params.get('motion')!=='legacy'&&params.get('mode')!=='legacy')});
       nations=selectedNations;match=next;
       buildShips();buildClouds();buildCoasts();
       activePair=pair;displayEvents=replayDisplayEvents(match);drawSamples=[];lastVisualReceipt=null;pendingCapture=false;feedKey='';T=0;lastFeedT=0;playing=true;$('play').textContent='⏸';$('feed').replaceChildren();
@@ -618,7 +618,7 @@ void main(){
   const registry=typeof LEAGUE_REGISTRY!=='undefined'?LEAGUE_REGISTRY:await (async()=>{try{const r=await fetch('../dist/league-registry.json');return r.ok?await r.json():{entries:[],rejected:[]};}catch{return {entries:[],rejected:[]};}})();
   const league=await createLeague({defaults,expand:expandedSpectatorRoster,parseNation,registry,
     admit:n=>{validateNation(n);for(const h of n.hulls)checkSizeClass(h);},
-    start:run,report:()=>match&&activePair?{schema:'sky-feedback/1',participants:activePair.map(e=>({key:e.key,nation_id:e.nation.id,nation_name:e.nation.name,agent:e.agent,profile:e.profile,challenge:e.challenge,source:e.source,nation_sha256:e.nation_sha256??null})),seed:match.seed,swap:match.swap,ruleset:match.ruleset,verdict:match.verdict,delivery:match.delivery??null,visualCapture:lastVisualReceipt??visualReceipt()}:null});
+    start:run,report:()=>match&&activePair?{schema:'sky-feedback/1',participants:activePair.map(e=>({key:e.key,nation_id:e.nation.id,nation_name:e.nation.name,agent:e.agent,profile:e.profile,challenge:e.challenge,source:e.source,nation_sha256:e.nation_sha256??null})),seed:match.seed,swap:match.swap,ruleset:match.ruleset,motionModel:match.motionModel??'legacy',verdict:match.verdict,delivery:match.delivery??null,visualCapture:lastVisualReceipt??visualReceipt()}:null});
   activePair=league.initial;
   $('seed').value = params.get('seed') ?? 1729; $('swap').checked = params.get('swap') === '1';
   $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '⏸' : '▶'; };
