@@ -53,3 +53,12 @@ assert.ok(coast.some((x,i)=>i%6===1&&x<0));
 assert.ok(coast.some((x,i)=>i%6===1&&x>300));
 assert.equal(Math.abs(match.frames[0].hulls[0].p[0]-match.frames[0].hulls[1].p[0]),DELIVERY_RULES.spawnGap);
 console.log('SKY destination and coastal mesh regression passed');
+
+const serviceMatch=simulateBattle(pair,{seed:1729,delivery:true,serviceProtocol:true});
+assert.ok(serviceMatch.ruleset.startsWith('SKY-SERVICE 1.0'));
+assert.ok(serviceMatch.frames.every(f=>f.delivery.every(m=>m.service?.tasks.length===3)));
+assert.ok(serviceMatch.delivery.final.some(m=>m.status==='complete'&&m.service.state==='complete'));
+assert.deepEqual(serviceMatch,simulateBattle(pair,{seed:1729,delivery:true,serviceProtocol:true}));
+assert.ok(match.frames.every(f=>f.delivery.every(m=>m.service===undefined)));
+assert.throws(()=>simulateBattle(pair,{serviceProtocol:true}));
+console.log('Neutral service integration passed');
