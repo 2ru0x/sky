@@ -48,10 +48,20 @@ try{
   assert.notEqual(await reviewPage.locator('#iso').evaluate(c=>c.toDataURL()),rest);
   await reviewPage.locator('[data-pose="rest"]').click();
   assert.equal(await reviewPage.locator('#iso').evaluate(c=>c.toDataURL()),rest);
+  await reviewPage.locator('[data-event="full"]').click();
+  assert.equal(await reviewPage.locator('#exhibit-seek').inputValue(),'4000');
+  assert.equal(await reviewPage.locator('[data-pose="full"]').getAttribute('aria-pressed'),'true');
+  await reviewPage.locator('#exhibit-play').click();
+  await reviewPage.waitForFunction(()=>Number(document.querySelector('#exhibit-seek').value)>4100);
+  await reviewPage.locator('#exhibit-reset').click();
+  await reviewPage.waitForTimeout(150);
+  assert.equal(await reviewPage.locator('#exhibit-seek').inputValue(),'0');
+  assert.equal(await reviewPage.locator('#iso').evaluate(c=>c.toDataURL()),rest);
+  assert.equal(await reviewPage.locator('[data-event="rest"]').getAttribute('aria-current'),'true');
   assert.equal(await reviewPage.locator('#approve').isDisabled(),true);
   const feedback=reviewPage.waitForEvent('download');await reviewPage.locator('#feedback').click();
   const receipt=JSON.parse(await readFile(await (await feedback).path(),'utf8'));
-  assert.equal(receipt.sessionPoseEvidence.display.full.renderer,'webgl');
+  assert.equal(receipt.sessionPoseEvidence.display.full.renderer,'webgl');assert.equal(receipt.exhibition.time,0);assert.equal(receipt.exhibition.event.owner.hull,'display');
   assert.deepEqual(reviewErrors,[]);await reviewPage.close();
  }
 
