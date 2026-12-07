@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {simulateBattle} from '../engine/battle.mjs';
-import {newDeliveryMission,stepDeliveryMission,deliveryGrade} from '../engine/delivery.mjs';
+import {newDeliveryMission,stepDeliveryMission,deliveryGrade,DELIVERY_RULES} from '../engine/delivery.mjs';
+import {buildCoastMesh} from '../spectator/coast.mjs';
 // Deliberately unarmed synthetic test meshes, not participant designs.
 const hull=(id,w)=>({id,name:id,role:'flagship',parts:['hull','drive'],visual:{displayName:id,parts:[{id:'mesh',parent:null,pivot:[0,0,0],vertices:[[-100,-w,-w],[100,-w,-w],[100,w,w],[-100,w,w]],triangles:[[0,1,2],[0,2,3]],material:'body'}]}});
 const nation=(id,w)=>({version:2,id,name:id,motto:'Test',history:'Synthetic sporting fixture',preference:'steady',hulls:[hull(id+'-ship',w)]});
@@ -9,7 +10,7 @@ const match=simulateBattle(pair,{seed:1729,delivery:true});
 assert.ok(match.ruleset.startsWith('SKY-DELIVERY'));
 assert.equal(match.delivery.stations.length,2);
 assert.ok(match.frames.every(f=>f.delivery.length===2));
-assert.ok(['delivery complete','delivery simultaneous'].includes(match.verdict.reason));
+assert.ok(['delivery complete','delivery both complete'].includes(match.verdict.reason));
 assert.ok(match.delivery.final.some(x=>x.status==='complete'&&x.received===x.required));
 assert.ok(match.delivery.stations[0].grade<match.delivery.stations[1].grade);
 assert.ok(match.delivery.final[0].required>match.delivery.final[1].required);
@@ -25,7 +26,7 @@ const flags=()=>[{team:'a',hv:{semi:[100,20,20]},s:{pos:[-6000,0,1600]},alive:tr
 }
 {
  const f=flags(),m=newDeliveryMission(f);f[0].s.pos=m[0].station.slice();f[1].s.pos=m[1].station.slice();
- assert.equal(stepDeliveryMission(m,f,{t:30,dt:30}).reason,'delivery simultaneous');
+ assert.equal(stepDeliveryMission(m,f,{t:30,dt:30}).reason,'delivery both complete');
 }
 {
  const f=flags(),m=newDeliveryMission(f);
@@ -44,4 +45,11 @@ const flags=()=>[{team:'a',hv:{semi:[100,20,20]},s:{pos:[-6000,0,1600]},alive:tr
  assert.equal(m[0].status,'complete');
  assert.equal(stepDeliveryMission(m,f,{t:720,dt:1,timeout:true}).winner,'a');
 }
-console.log('SKY destination objective regression passed');
+const coast=buildCoastMesh([11500,1800,1600],1729);
+assert.equal(coast.length/18,12800);
+assert.ok(coast.every(Number.isFinite));
+assert.deepEqual(coast,buildCoastMesh([11500,1800,1600],1729));
+assert.ok(coast.some((x,i)=>i%6===1&&x<0));
+assert.ok(coast.some((x,i)=>i%6===1&&x>300));
+assert.equal(Math.abs(match.frames[0].hulls[0].p[0]-match.frames[0].hulls[1].p[0]),DELIVERY_RULES.spawnGap);
+console.log('SKY destination and coastal mesh regression passed');
