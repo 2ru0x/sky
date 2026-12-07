@@ -127,10 +127,10 @@ export function checkSizeClass(h, hv = hitVolume(h)) {
 }
 
 // ---------------------------------------------------------------- simulation
-export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BATTLE.minutes, delivery = false} = {}) {
+export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BATTLE.minutes, delivery = false, serviceProtocol = false} = {}) {
   if (!Array.isArray(nations) || nations.length !== 2 || nations[0].id === nations[1].id || !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw Error("invalid battle");
   if (!(Number.isFinite(minutes) && minutes > 0 && minutes <= BATTLE.minutes)) throw Error("invalid battle length");
-  if(typeof delivery!=='boolean')throw Error('invalid delivery option');
+  if(typeof delivery!=='boolean'||typeof serviceProtocol!=='boolean'||(serviceProtocol&&!delivery))throw Error('invalid delivery option');
   assertFleetProfile(nations);
   nations.forEach(validateNation);
   for (const n of nations) for (const h of n.hulls) checkSizeClass(h);
@@ -162,7 +162,7 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
   });
   const teamsOf = ti => units.filter(u => u.teamIndex === ti);
   const flagshipOf = ti => units.find(u => u.teamIndex === ti && u.role === "flagship");
-  const mission = delivery ? newDeliveryMission([flagshipOf(0),flagshipOf(1)],{swap}) : null;
+  const mission = delivery ? newDeliveryMission([flagshipOf(0),flagshipOf(1)],{swap,protocol:serviceProtocol}) : null;
   const stats = nations.map(n => ({id: n.id, roundsFired: 0, hits: 0, damageDealt: 0, damageTaken: 0, losses: 0, weaponsDisabled: 0, collisions: 0, collisionDamage: 0, friendlyFire: 0}));
   const shots = [], live = [], events = [], frames = [];
   const seen = [new Map(), new Map()], known = [new Map(), new Map()];   // per team: unit index -> last seen time / position
@@ -414,8 +414,8 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
   for (const u of units) for (const w of u.weapons) if (w.initial !== w.rounds + w.fired) throw Error("ammunition conservation failure");
   if (shots.length !== stats.reduce((s, x) => s + x.roundsFired, 0)) throw Error("shot table mismatch");
   return {
-    version: 4, ruleset: mission ? DELIVERY_RULES.id+' / v'+nations[0].version : nations[0].version===3?'SKY-BAT 1.1 (expanded roster)':BATTLE.ruleset, mode: "battle", seed, swap, minutes, dt, clouds,
-    ...(mission?{delivery:{rules:DELIVERY_RULES,stations:mission.map(m=>({team:m.team,station:m.station,grade:m.grade})),final:deliverySnapshot(mission)}}:{}),
+    version: 4, ruleset: mission ? (serviceProtocol?'SKY-SERVICE 1.0':DELIVERY_RULES.id)+' / v'+nations[0].version : nations[0].version===3?'SKY-BAT 1.1 (expanded roster)':BATTLE.ruleset, mode: "battle", seed, swap, minutes, dt, clouds,
+    ...(mission?{delivery:{rules:serviceProtocol?{...DELIVERY_RULES,id:'SKY-SERVICE 1.0',protocol:'neutral-service'}:DELIVERY_RULES,stations:mission.map(m=>({team:m.team,station:m.station,grade:m.grade})),final:deliverySnapshot(mission)}}:{}),
     units: units.map(u => ({index: u.index, team: u.team, id: u.id, name: u.name, role: u.role, doctrine: u.doctrine, hpMax: u.perf.hpMax, armor: u.perf.armor, vmax: r1(u.perf.vmax), turnDeg: r1(u.perf.turn / D2R), hit: {centre: u.hv.centre.map(r1), semi: u.hv.semi.map(r1)},
       weapons: u.weapons.map(w => ({id: w.id, class: w.cls, at: w.at.map(r1), arc: w.arc, frame: w.frame, yawJoint: w.yawJoint, pitchJoint: w.pitchJoint, initial: w.initial, remaining: w.rounds, fired: w.fired, hits: w.hits, disabled: w.disabled}))})),
     stats: stats.map(s => ({...s, damageDealt: r1(s.damageDealt), damageTaken: r1(s.damageTaken), collisionDamage: r1(s.collisionDamage), friendlyFire: r1(s.friendlyFire), accuracy: s.roundsFired ? Math.round(s.hits / s.roundsFired * 1000) / 1000 : 0})),
