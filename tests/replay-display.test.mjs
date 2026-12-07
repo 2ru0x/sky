@@ -31,3 +31,16 @@ assert.equal(receipt.timing.medianMs,7);assert.equal(receipt.animatedParts,3);
 assert.equal(receipt.visualApproval,'not evaluated');
 assert.deepEqual(receipt,replayVisualReceipt(args));camera.position[0]=50;assert.equal(receipt.camera.position[0],1);
 console.log('Replay presentation and evidence checks passed');
+
+{
+ const paused={team:'a',status:'transferring',progress:1,received:2,required:12,service:{state:'paused',tasks:[{id:'register',state:'paused',elapsed:2,required:4,module:{state:'offline',charge:0,cooldown:.75}}]}};
+ const ready={...paused,service:{...paused.service,state:'ready',tasks:[]}};
+ assert.equal(replayMissionDisplay(paused).serviceState,'paused');
+ assert.equal(replayMissionDisplay(paused).label,'모듈 복구 대기');
+ assert.equal(replayMissionDisplay(ready).serviceState,'ready');
+ const receipt=replayVisualReceipt({time:1,seed:2,ruleset:'fixture',viewport:{width:390,height:844},camera:{mode:'orbit',position:[1,2,3],lookAt:[0,0,0]},animatedParts:0,drawSamples:[1],missions:[paused]});
+ assert.equal(receipt.missions[0].serviceState,'paused');
+ assert.equal(receipt.missions[0].tasks[0].module.cooldown,.75);
+ paused.service.tasks[0].module.cooldown=0;
+ assert.equal(receipt.missions[0].tasks[0].module.cooldown,.75);
+}
