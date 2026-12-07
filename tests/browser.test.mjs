@@ -254,11 +254,13 @@ try{
   const sceneReceipt=JSON.parse(await readFile(await (await sceneFeedback).path(),'utf8'));
   assert.equal(sceneReceipt.visualCapture.schema,'sky-replay-visual/1');
   assert.ok(sceneReceipt.visualCapture.timing.samples>0);
+  assert.equal(sceneReceipt.visualCapture.missions.length,2);
   await missionPage.locator('#league-close').click();
   const stoppedTime=await missionPage.evaluate(()=>window.__match.events.find(e=>e.type==='delivery service module register offline')?.t);
   assert.ok(Number.isFinite(stoppedTime));
   await missionPage.evaluate(t=>window.__setTime(t),stoppedTime);
   await missionPage.waitForFunction(()=>document.querySelectorAll('.service-tasks [data-state="offline"]').length>0);
+  assert.ok((await missionPage.locator('.mission-line').allTextContents()).some(t=>t.includes('모듈 복구 대기')));
   await missionPage.waitForFunction(()=>Number.isFinite(window.__poseAudit?.moduleIndicators));
   const missionShot=await missionPage.screenshot();await writeFile(resolve(root,'dist/battle-audit/delivery-mobile.png'),missionShot);
   assert.deepEqual(missionErrors,[]);await missionPage.close();console.log('Default delivery mission spectator regression passed');
