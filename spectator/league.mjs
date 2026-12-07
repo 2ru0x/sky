@@ -66,7 +66,22 @@ export function leaguePair(a,b){
   return [a,b];
 }
 
-export function createLeague({defaults,expand,parseNation,admit,start,report}){
+// Keep original ZIP bytes rather than trusting persisted parsed objects.
+export async function leagueLocalStore(){
+  const db=await new Promise((resolve,reject)=>{
+    if(!globalThis.indexedDB){reject(Error('IndexedDB unavailable'));return;}
+    const req=indexedDB.open('sky-open-league-v1',1);
+    req.onupgradeneeded=()=>{req.result.createObjectStore('submissions',{keyPath:'key'});};
+    req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('database blocked'));req.onsuccess=()=>resolve(req.result);
+  });
+  const transact=(mode,op)=>new Promise((resolve,reject)=>{
+    const tx=db.transaction('submissions',mode),store=tx.objectStore('submissions'),req=op(store);
+    tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??Error('database transaction aborted'));
+  });
+  return {list:()=>transact('readonly',s=>s.getAll()),save:record=>transact('readwrite',s=>s.put(record)),clear:()=>transact('readwrite',s=>s.clear())};
+}
+
+export async function createLeague({defaults,expand,parseNation,admit,start,report,registry={entries:[],rejected:[]}}){
   const $=id=>document.getElementById(id), entries=new Map(), dialog=$('league-dialog'), left=$('league-left'),right=$('league-right'),status=$('league-status');
   for(const n of defaults){
     const agent={provider:'unknown',model:'unknown',name:'기존 등록 기록'};
@@ -75,19 +90,37 @@ export function createLeague({defaults,expand,parseNation,admit,start,report}){
     const demo=expand(n);admit(demo);
     entries.set('demo-'+n.id,{...entry,key:'demo-'+n.id,nation:demo,profile:demo.version,challenge:'legacy-demo',source:'demo'});
   }
+  const note=$('league-registry-note');
+  const notices=[];let store=null,storedBytes=0;
+  const addNote=message=>{notices.push(message);note.textContent=notices.join(' · ');};
+  for(const item of registry.entries??[]){
+    try{if(entries.size>=32)throw Error('registry capacity');admit(item.nation);if(item.profile!==item.nation.version||item.challenge!=='sky-open-001'||item.source!=='repository')throw Error('registry metadata invalid');entries.set(item.key,item);}catch(error){addNote('공개 등록 오류: '+error.message);}
+  }
+  addNote('공개 등록 '+[...entries.values()].filter(e=>e.source==='repository').length+'개');
+  if(registry.rejected?.length)addNote('공개 제출 '+registry.rejected.length+'개 거부 (빌드 로그 참조)');
+  try{
+    store=await leagueLocalStore();
+    const records=await store.list();
+    for(const record of records){
+      storedBytes+=record.file.size;
+      if(entries.size>=32)continue;
+      try{const item=await leagueReadZip(record.file,parseNation,admit);if(item.key!==record.key)throw Error('stored key mismatch');if(!entries.has(item.key))entries.set(item.key,{...item,source:'local'});}catch(error){addNote('로컬 제출 복원 실패: '+error.message);}
+    }
+    addNote('브라우저 등록 자동 저장');
+  }catch(error){store=null;addNote('자동 저장 불가 · 현재 탭에서만 사용');}
   let active=defaults.map(n=>'demo-'+n.id),busy=false;
   const show=(message,error=false)=>{status.textContent=message;status.dataset.error=String(error);};
   const selected=()=>leaguePair(entries.get(left.value),entries.get(right.value));
   function summary(){
     for(const [select,id] of [[left,'league-left-detail'],[right,'league-right-detail']]){
-      const e=entries.get(select.value);$(id).textContent=e?e.agent.provider+' / '+e.agent.model+' · '+e.agent.name+' · '+e.nation.hulls.length+'기 · v'+e.profile+(e.source==='demo'?' · 복제 시연':e.source==='legacy'?' · 기존 등록':' · 자체 신고 모델'):'';
+      const e=entries.get(select.value);$(id).textContent=e?e.agent.provider+' / '+e.agent.model+' · '+e.agent.name+' · '+e.nation.hulls.length+'기 · v'+e.profile+(e.source==='demo'?' · 복제 시연':e.source==='legacy'?' · 기존 등록':e.source==='repository'?' · 공개 등록 · 자체 신고 모델':e.source==='local'?' · 로컬 저장 · 자체 신고 모델':' · 현재 탭 · 자체 신고 모델'):'';
     }
     try{selected();$('league-start').disabled=busy;show('선택 가능 · 시작 전에는 현재 경기가 유지돼');}catch(e){$('league-start').disabled=true;show(e.message,true);}
   }
   function refresh(a,b){
     for(const select of [left,right]){
       select.replaceChildren();
-      for(const e of entries.values()){const option=document.createElement('option');option.value=e.key;option.textContent=e.nation.name+' · v'+e.profile+(e.source==='demo'?' (기존 시연)':e.source==='imported'?' · '+e.agent.model:' (원본)');select.append(option);}
+      for(const e of entries.values()){const option=document.createElement('option');option.value=e.key;option.textContent=e.nation.name+' · v'+e.profile+(e.source==='demo'?' (기존 시연)':e.source==='legacy'?' (원본)':' · '+e.agent.model+(e.source==='repository'?' (공개)':e.source==='local'?' (로컬)':' (임시)'));select.append(option);}
     }
     left.value=a;right.value=b;summary();
   }
@@ -99,7 +132,10 @@ export function createLeague({defaults,expand,parseNation,admit,start,report}){
     const messages=[];let newest=null;
     try{
       for(const file of e.target.files){
-        try{if(entries.size>=32)throw Error('세션 등록 한도 32개');const item=await leagueReadZip(file,parseNation,admit);if(entries.has(item.key))throw Error('이미 등록된 제출');entries.set(item.key,item);newest=item;messages.push(file.name+': 등록됨');}catch(err){messages.push(file.name+': '+err.message);}
+        try{if(entries.size>=32)throw Error('세션 등록 한도 32개');const item=await leagueReadZip(file,parseNation,admit);if(entries.has(item.key))throw Error('이미 등록된 제출');let accepted=item;
+        if(store&&storedBytes+file.size<=64000000){try{await store.save({key:item.key,file});storedBytes+=file.size;accepted={...item,source:'local'};}catch(error){addNote('자동 저장 실패 · 해당 제출은 현재 탭에서만 유지');}}
+        else if(store)addNote('로컬 저장 한도 초과 · 해당 제출은 현재 탭에서만 유지');
+        entries.set(item.key,accepted);newest=accepted;messages.push(file.name+': 등록됨');}catch(err){messages.push(file.name+': '+err.message);}
       }
     }finally{
       busy=false;e.target.value='';$('league-import').disabled=false;
@@ -113,6 +149,11 @@ export function createLeague({defaults,expand,parseNation,admit,start,report}){
     try{const pair=selected();busy=true;$('league-start').disabled=true;dialog.close();const ok=await start(pair);if(ok)active=pair.map(e=>e.key);else{dialog.showModal();show('경기 시작 실패 · 기존 경기 유지',true);}}
     catch(e){show(e.message,true);}
     finally{busy=false;$('league-start').disabled=false;}
+  };
+  $('league-clear-local').disabled=!store;
+  $('league-clear-local').onclick=async()=>{
+    if(!store||busy)return;
+    try{await store.clear();storedBytes=0;addNote('로컬 저장 삭제됨 · 새로고침 시 반영');show('현재 경기는 유지돼');}catch(error){show('로컬 저장 삭제 실패: '+error.message,true);}
   };
   $('league-export').onclick=()=>{const result=report();if(!result){show('내보낼 경기 결과가 없어',true);return;}const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='sky-match-feedback.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   return {initial:active.map(k=>entries.get(k))};
