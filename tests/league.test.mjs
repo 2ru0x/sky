@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {leagueReadZip,leaguePair} from '../spectator/league.mjs';
+import {leagueZip} from './league-zip-fixture.mjs';
+const meta={schema:'sky-exchange/1',challenge_id:'sky-open-001',profile:2,nation_id:'test-nation',agent:{provider:'test',model:'fixture',name:'test'}};
+const nation={id:'test-nation',name:'Test nation',version:2,hulls:[{id:'test-hull',name:'Test hull',role:'flagship'}]};
+const a=JSON.stringify(meta),b=JSON.stringify(nation);
+const make=(x=a,y=b,name='nation.json')=>leagueZip([['submission.json',x],[name,y]]);
+const parse=bytes=>leagueReadZip(new File([bytes],'test.zip'),JSON.parse,n=>{if(!n.hulls?.length)throw Error('test admission rejected');});
+const good=await parse(make());assert.equal(good.key,nation.id+'--'+createHash('sha256').update(a).update(Buffer.from([0])).update(b).digest('hex'));
+for(const bytes of [make(a,b,'../nation.json'),make(a.slice(0,-1)+',"profile":2}'),make(JSON.stringify({...meta,profile:3})),make(JSON.stringify({...meta,agent:{...meta.agent,unexpected:true}})),make(a,Buffer.from([255])),make(a,JSON.stringify({...nation,hulls:[]})),leagueZip([['submission.json',a],['submission.json',a]])])await assert.rejects(parse(bytes));
+const corrupt=make();const cd=corrupt.indexOf(Buffer.from([0x50,0x4b,0x01,0x02]));corrupt[cd+16]^=1;await assert.rejects(parse(corrupt));
+const other={...good,nation:{...good.nation,id:'other'}};
+assert.deepEqual(leaguePair(good,other),[good,other]);assert.throws(()=>leaguePair(good,good));assert.throws(()=>leaguePair(good,{...other,profile:3}));assert.throws(()=>leaguePair(good,{...other,challenge:'different'}));
+console.log('Open League ZIP and pairing regression passed (mock admission; full SDK integration covered by browser test)');
