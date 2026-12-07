@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {newServiceProtocol,advanceServiceProtocol,serviceProtocolSnapshot} from '../engine/service-protocol.mjs';
+import {replayModuleBindings,replayModuleTint,replayMissionDisplay} from '../spectator/replay-display.mjs';
 const service=newServiceProtocol(12,{arcade:true});
 assert.ok(service.tasks.every(t=>t.module?.state==='ready'),'independent arcade module states required');
 const before=service.tasks[1].module.charge;
@@ -29,3 +30,14 @@ assert.equal(interrupted.tasks[0].elapsed,0);
 assert.equal(interrupted.tasks[0].module.state,'ready');
 assert.equal(interrupted.tasks[0].module.charge,2);
 console.log('Arcade module duty cycle passed');
+
+const displayParts={parts:[{id:'z',material:'accent'},{id:'body',material:'body'},{id:'a',material:'accent'},{id:'b',material:'accent'},{id:'c',material:'accent'}]};
+assert.deepEqual([...replayModuleBindings(displayParts)],[['a','register'],['b','inspect'],['c','confirm']]);
+const base=[.6,.5,.4];
+assert.deepEqual(replayModuleTint(base,{state:'ready'},0),base);
+assert.ok(replayModuleTint(base,{state:'offline'},0).every((x,i)=>x<base[i]));
+assert.deepEqual(replayModuleTint(base,{state:'working'},2),replayModuleTint(base,{state:'working'},2));
+assert.deepEqual(base,[.6,.5,.4]);
+assert.deepEqual([...replayModuleBindings({parts:[{id:'body',material:'body'}]})],[]);
+const display=replayMissionDisplay({status:'transferring',progress:1,received:2,required:12,service:{tasks:[{id:'register',state:'paused',elapsed:2,required:4,module:{state:'offline',charge:0,cooldown:1}}]}});
+assert.equal(display.tasks[0].module.state,'offline');
