@@ -232,7 +232,7 @@ try{
   await page.locator('#league-clear-local').click();
   await page.waitForFunction(()=>document.querySelector('#league-registry-note').textContent.includes('로컬 저장 삭제됨'));
   assert.deepEqual(errors,[]);await page.close();console.log('3D battle spectator, Open League ZIP selection and local reload passed');
-  const missionPage=await browser.newPage({viewport:{width:390,height:844}}),missionErrors=[];
+  const missionPage=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true}),missionErrors=[];
   missionPage.on('pageerror',e=>missionErrors.push(e.message));
   await missionPage.goto('http://127.0.0.1:'+server.address().port+'/dist/battle.html');
   await missionPage.waitForFunction(()=>window.__battleReady===true,null,{timeout:180000});
@@ -241,6 +241,19 @@ try{
   assert.ok(missionInfo.ruleset.startsWith('SKY-DELIVERY 1.1'));assert.equal(missionInfo.stations,2);assert.ok(missionInfo.reason.startsWith('delivery '));assert.equal(missionInfo.states.length,2);
   await missionPage.waitForFunction(()=>document.querySelector('#verdict').textContent.length>0);
   await missionPage.waitForFunction(()=>window.__coastAudit?.meshes===2&&window.__coastAudit.triangles>10000);
+  await missionPage.evaluate(()=>{window.__setTime(0);});
+  await missionPage.waitForFunction(()=>document.querySelector('#feed').children.length===0);
+  assert.ok(await missionPage.locator('.bottom').evaluate(el=>el.scrollWidth<=innerWidth+1));
+  const sceneDownload=missionPage.waitForEvent('download');await missionPage.locator('#replay-capture').click();
+  const scenePng=await readFile(await (await sceneDownload).path());
+  assert.equal(scenePng.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  await writeFile(resolve(root,'dist/battle-audit/replay-capture.png'),scenePng);
+  await missionPage.locator('#league-open').click();
+  const sceneFeedback=missionPage.waitForEvent('download');await missionPage.locator('#league-export').click();
+  const sceneReceipt=JSON.parse(await readFile(await (await sceneFeedback).path(),'utf8'));
+  assert.equal(sceneReceipt.visualCapture.schema,'sky-replay-visual/1');
+  assert.ok(sceneReceipt.visualCapture.timing.samples>0);
+  await missionPage.locator('#league-close').click();
   const missionShot=await missionPage.screenshot();await writeFile(resolve(root,'dist/battle-audit/delivery-mobile.png'),missionShot);
   assert.deepEqual(missionErrors,[]);await missionPage.close();console.log('Default delivery mission spectator regression passed');
  }
