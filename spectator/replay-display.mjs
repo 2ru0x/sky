@@ -1,6 +1,6 @@
 // Read-only replay presentation shared by the main viewer and its evidence export.
 import {reviewRenderStats} from './review-capture.mjs';
-const rdLabels={'delivery transferring':'목표 진행','delivery complete':'목표 달성','delivery lost':'임무 불가','verdict':'경기 판정','destroyed':'기체 이탈','collision':'충돌'};
+const rdLabels={'delivery service register':'전시 등록 완료','delivery service inspect':'전시 검수 완료','delivery service confirm':'전시 확인 완료','delivery service reset':'미완료 작업 초기화','delivery transferring':'목표 진행','delivery complete':'목표 달성','delivery lost':'임무 불가','verdict':'경기 판정','destroyed':'기체 이탈','collision':'충돌'};
 export function replayDisplayEvents(match){
  const owners=new Map(match.units.map(u=>[JSON.stringify([u.team,u.id]),u.name]));
  return match.events.flatMap((e,i)=>{
@@ -18,7 +18,9 @@ export function replayMissionDisplay(m){
  const label=({enroute:'이동 중',transferring:'목표 진행',complete:'목표 달성',lost:'임무 불가'})[m.status]??'미확인';
  const ratio=x=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));
  const progress=ratio(m.progress),completion=ratio(m.required>0?m.received/m.required:0);
- return {status:m.status,label,progress,completion,shown:m.status==='complete'?1:m.status==='transferring'?completion:progress,kind:m.status==='transferring'||m.status==='complete'?'objective':'route'};
+ const taskLabels={register:'등록',inspect:'검수',confirm:'확인'};
+ const tasks=(m.service?.tasks??[]).filter(t=>Object.hasOwn(taskLabels,t.id)).map(t=>({id:t.id,label:taskLabels[t.id],state:m.status==='lost'&&t.state!=='complete'?'unavailable':t.state,progress:ratio(t.required>0?t.elapsed/t.required:0)}));
+ return {status:m.status,label,progress,completion,tasks,shown:m.status==='complete'?1:m.status==='transferring'?completion:progress,kind:m.status==='transferring'||m.status==='complete'?'objective':'route'};
 }
 export function replayVisualReceipt({time,seed,ruleset,viewport,camera,animatedParts,drawSamples}){
  return {schema:'sky-replay-visual/1',time,seed,ruleset,viewport:{...viewport},camera:{mode:camera.mode,position:camera.position.slice(),lookAt:camera.lookAt.slice()},animatedParts,timing:reviewRenderStats(drawSamples),timingScope:'CPU wall time for scene draw; not GPU frame time',visualApproval:'not evaluated'};
