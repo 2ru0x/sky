@@ -553,7 +553,7 @@ void main(){
   }
   const mmss = t => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
   let lastFeedT = 0;
-  function visualReceipt(time=T){return replayVisualReceipt({time,seed:match.seed,ruleset:match.ruleset,viewport:{width:W,height:Hh},camera:{mode:cam.mode,position:cam.pos,lookAt:cam.tgt},animatedParts:ships.reduce((n,s)=>n+s.dynamic.size,0),drawSamples});}
+  function visualReceipt(time=T){return replayVisualReceipt({time,seed:match.seed,ruleset:match.ruleset,viewport:{width:W,height:Hh},camera:{mode:cam.mode,position:cam.pos,lookAt:cam.tgt},animatedParts:ships.reduce((n,s)=>n+s.dynamic.size,0),drawSamples,missions:sampleBattle(match,time).delivery});}
   function hud(T) {
     const f = sampleBattle(match, T);
     for (const ti of [0, 1]) {
