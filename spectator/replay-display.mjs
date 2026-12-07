@@ -15,15 +15,16 @@ export function replayRecentEvents(events,time,limit=6,window=18){
 }
 export function replayMissionDisplay(m){
  if(!m)return null;
- const label=({enroute:'이동 중',transferring:'목표 진행',complete:'목표 달성',lost:'임무 불가'})[m.status]??'미확인';
+ const serviceState=m.service?.state;
+ const label=m.status==='transferring'&&serviceState==='paused'?'모듈 복구 대기':({enroute:'이동 중',transferring:'목표 진행',complete:'목표 달성',lost:'임무 불가'})[m.status]??'미확인';
  const ratio=x=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));
  const progress=ratio(m.progress),completion=ratio(m.required>0?m.received/m.required:0);
  const taskLabels={register:'등록',inspect:'검수',confirm:'확인'};
  const tasks=(m.service?.tasks??[]).filter(t=>Object.hasOwn(taskLabels,t.id)).map(t=>({id:t.id,label:taskLabels[t.id],state:m.status==='lost'&&t.state!=='complete'?'unavailable':t.state,progress:ratio(t.required>0?t.elapsed/t.required:0),...(t.module?{module:{state:m.status==='lost'&&t.state!=='complete'?'unavailable':t.module.state,charge:t.module.charge,cooldown:t.module.cooldown}}:{})}));
- return {status:m.status,label,progress,completion,tasks,shown:m.status==='complete'?1:m.status==='transferring'||(m.status==='lost'&&m.service)?completion:progress,kind:m.status==='transferring'||m.status==='complete'||(m.status==='lost'&&m.service)?'objective':'route'};
+ return {status:m.status,label,progress,completion,tasks,...(serviceState?{serviceState}:{}),shown:m.status==='complete'?1:m.status==='transferring'||(m.status==='lost'&&m.service)?completion:progress,kind:m.status==='transferring'||m.status==='complete'||(m.status==='lost'&&m.service)?'objective':'route'};
 }
-export function replayVisualReceipt({time,seed,ruleset,viewport,camera,animatedParts,drawSamples}){
- return {schema:'sky-replay-visual/1',time,seed,ruleset,viewport:{...viewport},camera:{mode:camera.mode,position:camera.position.slice(),lookAt:camera.lookAt.slice()},animatedParts,timing:reviewRenderStats(drawSamples),timingScope:'CPU wall time for scene draw; not GPU frame time',visualApproval:'not evaluated'};
+export function replayVisualReceipt({time,seed,ruleset,viewport,camera,animatedParts,drawSamples,missions}){
+ return {schema:'sky-replay-visual/1',time,seed,ruleset,viewport:{...viewport},camera:{mode:camera.mode,position:camera.position.slice(),lookAt:camera.lookAt.slice()},animatedParts,...(missions?{missions:missions.map(m=>({team:m.team,...replayMissionDisplay(m)}))}:{}),timing:reviewRenderStats(drawSamples),timingScope:'CPU wall time for scene draw; not GPU frame time',visualApproval:'not evaluated'};
 }
 
 // Arbitrary accent meshes are display indicators only. Never derive gameplay from geometry.
