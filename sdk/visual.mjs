@@ -26,7 +26,7 @@ export function validateVisual(v){
 
 export function rotate(v,axis,degrees){const a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a),[x,y,z]=axis,[u,w,t]=v,d=x*u+y*w+z*t;return [u*c+(y*t-z*w)*s+x*d*(1-c),w*c+(z*u-x*t)*s+y*d*(1-c),t*c+(x*w-y*u)*s+z*d*(1-c)];}
 
-export function signals(state){return {flap:state.docked||state.phase==="terminal"?1:0,door:state.docked?1:0,decorative:clamp(state.decorative||0,0,1)};}
+export function signals(state){return {flap:Number.isFinite(state.flapDisplay)?clamp(state.flapDisplay,0,1):(state.docked||state.phase==="terminal"?1:0),door:state.docked?1:0,decorative:clamp(state.decorative||0,0,1)};}
 
 function poseLegacy(visual,state){const transforms=new Map(),channels=signals(state);return visual.parts.map(p=>{const b=p.binding,angle=b?b.range[0]+(b.range[1]-b.range[0])*channels[b.channel]:0,parent=p.parent===null?v=>v:transforms.get(p.parent);const transform=v=>{const q=b?rotate(v,b.axis,angle):v;return parent(q.map((x,i)=>x+p.pivot[i]));};transforms.set(p.id,transform);return {...p,vertices:p.vertices.map(transform)};});}
 
