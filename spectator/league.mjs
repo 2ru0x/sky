@@ -111,16 +111,17 @@ export async function createLeague({defaults,expand,parseNation,admit,start,repo
   let active=defaults.map(n=>'demo-'+n.id),busy=false;
   const show=(message,error=false)=>{status.textContent=message;status.dataset.error=String(error);};
   const selected=()=>leaguePair(entries.get(left.value),entries.get(right.value));
+  const artLabelFor=e=>e.source==='demo'?'시연':({approved:'조형 승인',unreviewed:'미검수','needs-revision':'수정 필요'}[e.artReview?.state]??'미검수');
   function summary(){
     for(const [select,id] of [[left,'league-left-detail'],[right,'league-right-detail']]){
-      const e=entries.get(select.value);$(id).textContent=e?e.agent.provider+' / '+e.agent.model+' · '+e.agent.name+' · '+e.nation.hulls.length+'기 · v'+e.profile+(e.source==='demo'?' · 복제 시연':e.source==='legacy'?' · 기존 등록':e.source==='repository'?' · 공개 등록 · 자체 신고 모델':e.source==='local'?' · 로컬 저장 · 자체 신고 모델':' · 현재 탭 · 자체 신고 모델'):'';
+      const e=entries.get(select.value);$(id).textContent=e?e.agent.provider+' / '+e.agent.model+' · '+e.agent.name+' · '+e.nation.hulls.length+'기 · v'+e.profile+(e.source==='demo'?' · 복제 시연':e.source==='legacy'?' · 기존 등록':e.source==='repository'?' · 공개 등록 · 자체 신고 모델':e.source==='local'?' · 로컬 저장 · 자체 신고 모델':' · 현재 탭 · 자체 신고 모델')+' · '+artLabelFor(e):'';
     }
     try{selected();$('league-start').disabled=busy;show('선택 가능 · 시작 전에는 현재 경기가 유지돼');}catch(e){$('league-start').disabled=true;show(e.message,true);}
   }
   function refresh(a,b){
     for(const select of [left,right]){
       select.replaceChildren();
-      for(const e of entries.values()){const option=document.createElement('option');option.value=e.key;option.textContent=e.nation.name+' · v'+e.profile+(e.source==='demo'?' (기존 시연)':e.source==='legacy'?' (원본)':' · '+e.agent.model+(e.source==='repository'?' (공개)':e.source==='local'?' (로컬)':' (임시)'));select.append(option);}
+      for(const e of entries.values()){const option=document.createElement('option');option.value=e.key;option.textContent=e.nation.name+' · v'+e.profile+(e.source==='demo'?' (기존 시연)':e.source==='legacy'?' (원본)':' · '+e.agent.model+(e.source==='repository'?' (공개)':e.source==='local'?' (로컬)':' (임시)'))+' · '+artLabelFor(e);select.append(option);}
     }
     left.value=a;right.value=b;summary();
   }
