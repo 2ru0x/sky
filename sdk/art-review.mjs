@@ -54,7 +54,7 @@ export function artReviewStatus(item,inspection,plan,record){
  if(!record)return {state:'unreviewed',reason:'host decision absent'};
  try{
   artCheck(record.schema==='sky-art-review/1'&&record.key===item.key&&record.nation_sha256===item.nation_sha256,'stale decision');
-  artCheck(['approved','needs-revision'].includes(record.decision)&&artLabel(record.reviewer)&&artLabel(record.notes),'invalid decision');
+  artCheck(['approved','needs-revision'].includes(record.decision)&&typeof record.reviewer==='string'&&record.reviewer.trim().length>0&&record.reviewer.length<=200&&artLabel(record.notes),'invalid decision');
   artCheck(record.gates&&ART_GATES.every(k=>['pass','fail','unverified'].includes(record.gates[k])),'invalid review gates');
   if(record.decision==='approved'){
    artCheck(plan?.ok===true&&record.plan_sha256===plan.sha256,'scale evidence absent or changed');
