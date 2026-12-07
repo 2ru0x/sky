@@ -142,7 +142,7 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
   const units = [];
   nations.forEach((n, ti) => {
     const side = swap ? 1 - ti : ti, dir = side === 0 ? 1 : -1;
-    const base = [-dir * BATTLE.spawnGap / 2, 0, BATTLE.spawnAlt];
+    const base = [-dir * (delivery?DELIVERY_RULES.spawnGap:BATTLE.spawnGap) / 2, 0, BATTLE.spawnAlt];
     let k = 0;
     for (const h of [...n.hulls].sort((a, b) => (a.role === "flagship" ? -1 : 1) - (b.role === "flagship" ? -1 : 1) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
       const hv = hitVolume(h), perf = hullPerformance(h, hv), flag = h.role === "flagship";
@@ -167,7 +167,7 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
   const shots = [], live = [], events = [], frames = [];
   const seen = [new Map(), new Map()], known = [new Map(), new Map()];   // per team: unit index -> last seen time / position
   const contactState = [new Set(), new Set()], bumped = new Map();
-  const g = BATTLE.gravity, dt = BATTLE.dt, end = minutes * 60;
+  const g = BATTLE.gravity, dt = BATTLE.dt, end = delivery?Math.min(minutes*60,DELIVERY_RULES.window):minutes*60;
   let verdict = null, nextFrame = 0, cover = cloudCover(0, coverPhase);
   const event = (t, type, u, extra = {}) => events.push({t: r1(t), type, team: u?.team ?? "referee", hull: u?.id ?? null, ...extra});
   const contacts = (ti, t) => units.filter(e => e.alive && e.teamIndex !== ti && seen[ti].has(e.index) && t - seen[ti].get(e.index) <= BATTLE.contactMemory);
