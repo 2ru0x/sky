@@ -396,7 +396,8 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
     for (const u of alive) if (u.alive) fireControl(u, t);
     ballistics(t);
     const f0 = flagshipOf(0), f1 = flagshipOf(1);
-    if(mission){verdict=stepDeliveryMission(mission,[f0,f1],{t,dt,timeout:k===steps,onEvent:(status,u)=>event(t,'delivery '+status,u)});}
+    let missionChanged=false;
+    if(mission){verdict=stepDeliveryMission(mission,[f0,f1],{t,dt,timeout:k===steps,onEvent:(status,u)=>{missionChanged=true;event(t,'delivery '+status,u);}});}
     else if (!f0.alive || !f1.alive) {
       verdict = !f0.alive && !f1.alive ? {winner: null, reason: "mutual destruction", t: r1(t)} : {winner: nations[f0.alive ? 0 : 1].id, reason: "flagship destroyed", t: r1(t)};
     } else if (k === steps) {
@@ -406,7 +407,7 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
       else if (Math.abs(fleet(0) - fleet(1)) > 0.01) verdict = {winner: nations[fleet(0) > fleet(1) ? 0 : 1].id, reason: "timeout: fleet integrity", t: r1(t)};
       else verdict = {winner: null, reason: "timeout: draw", t: r1(t)};
     }
-    if (t + 1e-9 >= nextFrame + BATTLE.frameEvery || verdict) { saveFrame(t); nextFrame = Math.round(t); }
+    if (t + 1e-9 >= nextFrame + BATTLE.frameEvery || verdict || missionChanged) { saveFrame(t); nextFrame = Math.round(t); }
     if (verdict) break;
   }
   event(verdict.t, "verdict", null, {winner: verdict.winner, reason: verdict.reason});
