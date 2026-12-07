@@ -1,7 +1,7 @@
-// SKY-DELIVERY 1.0: a fictional destination/transfer contest.
+// SKY-DELIVERY 1.1: a fictional destination display contest.
 // Stations are neutral virtual check-in points, not physical targets.
 // No weapon, detection, combat decision, or real flight model is defined here.
-export const DELIVERY_RULES=Object.freeze({id:'SKY-DELIVERY 1.0',radius:1000,stationX:8000,stationY:1800,stationZ:1600,baseTransfer:22});
+export const DELIVERY_RULES=Object.freeze({id:'SKY-DELIVERY 1.1',radius:1000,stationX:11500,stationY:1800,stationZ:1600,spawnGap:20000,window:720,baseTransfer:22});
 const deliveryClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const deliveryDistance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const deliveryRound=x=>Math.round(x*1000)/1000;
@@ -50,7 +50,8 @@ export function stepDeliveryMission(missions,flags,{t,dt,timeout=false,onEvent=(
   }
   const complete=missions.filter(m=>m.status==='complete');
   if(complete.length===2)return {winner:null,reason:'delivery simultaneous',t:deliveryRound(t)};
-  if(complete.length===1)return {winner:complete[0].team,reason:'delivery complete',t:deliveryRound(t)};
+  // A first finish does not deny the other entrant its common contest window.
+  if(complete.length===1&&(timeout||missions.some(m=>m.status==='lost')))return {winner:complete[0].team,reason:'delivery complete',t:deliveryRound(t)};
   if(missions.every(m=>m.status==='lost'))return {winner:null,reason:'delivery unavailable',t:deliveryRound(t)};
   if(timeout)return {winner:null,reason:'delivery timeout',t:deliveryRound(t)};
   return null;
