@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import {simulateBattle} from '../engine/battle.mjs';
+import {newDeliveryMission,stepDeliveryMission,deliveryGrade} from '../engine/delivery.mjs';
+// Deliberately unarmed synthetic test meshes, not participant designs.
+const hull=(id,w)=>({id,name:id,role:'flagship',parts:['hull','drive'],visual:{displayName:id,parts:[{id:'mesh',parent:null,pivot:[0,0,0],vertices:[[-100,-w,-w],[100,-w,-w],[100,w,w],[-100,w,w]],triangles:[[0,1,2],[0,2,3]],material:'body'}]}});
+const nation=(id,w)=>({version:2,id,name:id,motto:'Test',history:'Synthetic sporting fixture',preference:'steady',hulls:[hull(id+'-ship',w)]});
+const pair=[nation('test-a',15),nation('test-b',80)];
+const match=simulateBattle(pair,{seed:1729,delivery:true});
+assert.ok(match.ruleset.startsWith('SKY-DELIVERY'));
+assert.equal(match.delivery.stations.length,2);
+assert.ok(match.frames.every(f=>f.delivery.length===2));
+assert.equal(match.verdict.reason,'delivery complete');
+assert.ok(match.delivery.final.some(x=>x.status==='complete'&&x.received===x.required));
+assert.ok(match.delivery.stations[0].grade<match.delivery.stations[1].grade);
+assert.deepEqual(match,simulateBattle(pair,{seed:1729,delivery:true}));
+assert.equal(simulateBattle(pair,{seed:1729,minutes:1}).delivery,undefined);
+assert.equal(deliveryGrade([100,20,20]),deliveryGrade([200,40,40]));
+const flags=()=>[{team:'a',hv:{semi:[100,20,20]},s:{pos:[-6000,0,1600]},alive:true},{team:'b',hv:{semi:[100,60,60]},s:{pos:[6000,0,1600]},alive:true}];
+{
+ const f=flags(),m=newDeliveryMission(f);f[0].alive=false;
+ assert.equal(stepDeliveryMission(m,f,{t:1,dt:1}),null);
+ f[1].s.pos=m[1].station.slice();
+ assert.equal(stepDeliveryMission(m,f,{t:20,dt:20}).winner,'b');
+}
+{
+ const f=flags(),m=newDeliveryMission(f);f[0].s.pos=m[0].station.slice();f[1].s.pos=m[1].station.slice();
+ assert.equal(stepDeliveryMission(m,f,{t:20,dt:20}).reason,'delivery simultaneous');
+}
+{
+ const f=flags(),m=newDeliveryMission(f);
+ assert.deepEqual(stepDeliveryMission(m,f,{t:60,dt:1,timeout:true}),{winner:null,reason:'delivery timeout',t:60});
+ f.forEach(x=>x.alive=false);
+ assert.equal(stepDeliveryMission(m,f,{t:61,dt:1}).reason,'delivery unavailable');
+}
+{
+ const f=flags(),m=newDeliveryMission(f,{swap:true});
+ assert.equal(m[0].station[0],-8000);assert.equal(m[1].station[0],8000);
+}
+console.log('SKY delivery objective regression passed');
