@@ -16,14 +16,14 @@ export function deliveryEnvelopeIndex(semi){
 export function deliveryGrade(semi){
   return deliveryClamp(1+Math.floor(deliveryEnvelopeIndex(semi)*3),1,3);
 }
-export function newDeliveryMission(flags,{swap=false,protocol=false}={}){
+export function newDeliveryMission(flags,{swap=false,protocol=false,arcade=false}={}){
   return flags.map((flag,i)=>{
     const dir=(swap?1-i:i)===0?1:-1;
     const station=[dir*DELIVERY_RULES.stationX,dir*DELIVERY_RULES.stationY,DELIVERY_RULES.stationZ];
     const grade=deliveryGrade(flag.hv.semi);
     return {team:flag.team,station,grade,required:deliveryRound(DELIVERY_RULES.baseTransfer-12*deliveryEnvelopeIndex(flag.hv.semi)),
       startDistance:deliveryDistance(flag.s.pos,station),distance:deliveryDistance(flag.s.pos,station),
-      received:0,status:'enroute',completedAt:null,...(protocol?{service:newServiceProtocol(deliveryRound(DELIVERY_RULES.baseTransfer-12*deliveryEnvelopeIndex(flag.hv.semi)))}:{})};
+      received:0,status:'enroute',completedAt:null,...(protocol?{service:newServiceProtocol(deliveryRound(DELIVERY_RULES.baseTransfer-12*deliveryEnvelopeIndex(flag.hv.semi)),{arcade})}:{})};
   });
 }
 export function deliveryCourse(mission,flag){
