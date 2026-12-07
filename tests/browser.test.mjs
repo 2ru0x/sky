@@ -109,7 +109,7 @@ try{
  // SKY-BAT 3D spectator: loads the embedded fleets, runs the match, renders a mid-battle frame with no page errors.
  {
   const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:'+server.address().port+'/dist/battle.html');
+  await page.goto('http://127.0.0.1:'+server.address().port+'/dist/battle.html?mode=legacy');
   await page.waitForFunction(()=>window.__battleReady===true,null,{timeout:180000});
   const info=await page.evaluate(()=>{document.getElementById('play').click();window.__setTime(95);const m=window.__match;return {frames:m.frames.length,shots:m.shots.length,verdict:m.verdict,counts:Object.values(m.units.reduce((c,u)=>(c[u.team]=(c[u.team]??0)+1,c),{})).sort((a,b)=>a-b)};});
   assert.ok(info.frames>60&&info.shots>0&&info.verdict);
@@ -177,5 +177,15 @@ try{
   await page.locator('#league-clear-local').click();
   await page.waitForFunction(()=>document.querySelector('#league-registry-note').textContent.includes('로컬 저장 삭제됨'));
   assert.deepEqual(errors,[]);await page.close();console.log('3D battle spectator, Open League ZIP selection and local reload passed');
+  const missionPage=await browser.newPage({viewport:{width:390,height:844}}),missionErrors=[];
+  missionPage.on('pageerror',e=>missionErrors.push(e.message));
+  await missionPage.goto('http://127.0.0.1:'+server.address().port+'/dist/battle.html');
+  await missionPage.waitForFunction(()=>window.__battleReady===true,null,{timeout:180000});
+  await missionPage.waitForFunction(()=>document.querySelectorAll('.mission-line').length===2);
+  const missionInfo=await missionPage.evaluate(()=>{const m=window.__match;window.__setTime(m.verdict.t);return {ruleset:m.ruleset,stations:m.delivery.stations.length,reason:m.verdict.reason,states:m.frames.at(-1).delivery};});
+  assert.ok(missionInfo.ruleset.startsWith('SKY-DELIVERY 1.0'));assert.equal(missionInfo.stations,2);assert.ok(missionInfo.reason.startsWith('delivery '));assert.equal(missionInfo.states.length,2);
+  await missionPage.waitForFunction(()=>document.querySelector('#verdict').textContent.length>0);
+  const missionShot=await missionPage.screenshot();await writeFile(resolve(root,'dist/battle-audit/delivery-mobile.png'),missionShot);
+  assert.deepEqual(missionErrors,[]);await missionPage.close();console.log('Default delivery mission spectator regression passed');
  }
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
