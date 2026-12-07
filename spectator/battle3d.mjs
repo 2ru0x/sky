@@ -528,7 +528,7 @@ void main(){
     smoke.sort((a,b)=>dot(sub(gl3(b.p),e),cf)-dot(sub(gl3(a.p),e),cf));
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); spriteDraw(smoke, s => s.kind);
     gl.disable(gl.BLEND); gl.depthMask(true);
-    window.__poseAudit={time:T,animatedParts:ships.reduce((sum,s)=>sum+s.dynamic.size,0)};
+    window.__poseAudit={time:T,animatedParts:ships.reduce((sum,s)=>sum+s.dynamic.size,0),moduleIndicators:ships.reduce((sum,s)=>sum+s.moduleBindings.size,0)};
     window.__vfxAudit={time:T,lights:lights.length,glow:glow.length,smoke:smoke.filter(x=>x.kind===2).length};
     if (!minimalUI) placeLabels(labels, VP, f);
     drawSamples.push(Math.max(0,performance.now()-drawStart));if(drawSamples.length>120)drawSamples.shift();
@@ -559,7 +559,7 @@ void main(){
     for (const ti of [0, 1]) {
       const n = nations[ti], us = match.units.filter(u => u.team === n.id), flag = us.find(u => u.role === 'flagship'), fh = f.hulls[flag.index];
       const mission=replayMissionDisplay(f.delivery?.[ti]);
-      const taskText=mission?.tasks.length?'<div class="service-tasks">'+mission.tasks.map(task=>'<span data-state="'+escapeName(task.state)+'">'+task.label+' '+Math.round(task.progress*100)+'%</span>').join('')+'</div>':'';
+      const taskText=mission?.tasks.length?'<div class="service-tasks">'+mission.tasks.map(task=>'<span data-state="'+escapeName(task.module?.state??task.state)+'">'+task.label+' '+Math.round(task.progress*100)+'%'+(task.module?.state==='offline'?' · 정지':task.module?.state==='working'?' · 가동':'')+'</span>').join('')+'</div>':'';
       const missionText=mission?'<div class="mission-line">'+mission.label+' · '+Math.round(100*mission.shown)+'% '+(mission.kind==='objective'?'목표':'항로')+'</div><div class="mission-track"><i style="width:'+Math.round(100*mission.shown)+'%;background:'+TEAM_COL[ti]+'"></i></div>':'';
       const activeCount=us.filter(u=>f.hulls[u.index].alive).length;
       $('t'+ti).innerHTML='<h2 style="color:'+TEAM_COL[ti]+'">'+escapeName(n.name)+'</h2>'+missionText+taskText+'<small>'+escapeName(flag.name)+' · '+(fh.alive?'활동 중':'이탈')+' · '+activeCount+'/'+us.length+'기</small><div class="replay-note">선체 상태 '+Math.round(100*Math.max(0,fh.hp)/flag.hpMax)+'%</div>';
