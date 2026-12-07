@@ -2,6 +2,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
+import {deflateRawSync} from 'node:zlib';
 import {createServer} from 'node:http';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve,sep,extname} from 'node:path';
@@ -10,6 +11,19 @@ const fixture=JSON.parse(await readFile(resolve(root,'nations/arken/nation.json'
 const beforeEnv=execFileSync('git',['show','c4f1e98d13dc05a0d645b523621e9bd392f2ef3c:spectator/environment.mjs'],{encoding:'utf8',cwd:root});
 const beforeSurface=execFileSync('git',['show','d9504b6422b80debd205e5dfa9e48e67b503399f:spectator/surface.mjs'],{encoding:'utf8',cwd:root});
 const beforeRender=execFileSync('git',['show','d9504b6422b80debd205e5dfa9e48e67b503399f:spectator/render.mjs'],{encoding:'utf8',cwd:root}).replace("'./surface.mjs'","'./surface-before.mjs'");
+// Test-only ZIP builder; entries are data fixtures, not independent participants.
+function leagueZip(entries){
+ const locals=[],centrals=[];let offset=0;
+ for(const [name,text] of entries){
+  const filename=Buffer.from(name),raw=Buffer.from(text),packed=deflateRawSync(raw);
+  let c=-1;for(const x of raw){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}c=(c^-1)>>>0;
+  const l=Buffer.alloc(30);l.writeUInt32LE(0x04034b50);l.writeUInt16LE(20,4);l.writeUInt16LE(8,8);l.writeUInt32LE(c,14);l.writeUInt32LE(packed.length,18);l.writeUInt32LE(raw.length,22);l.writeUInt16LE(filename.length,26);
+  const d=Buffer.alloc(46);d.writeUInt32LE(0x02014b50);d.writeUInt16LE(20,4);d.writeUInt16LE(20,6);d.writeUInt16LE(8,10);d.writeUInt32LE(c,16);d.writeUInt32LE(packed.length,20);d.writeUInt32LE(raw.length,24);d.writeUInt16LE(filename.length,28);d.writeUInt32LE(offset,42);
+  locals.push(l,filename,packed);centrals.push(d,filename);offset+=l.length+filename.length+packed.length;
+ }
+ const dir=Buffer.concat(centrals),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(dir.length,12);end.writeUInt32LE(offset,16);
+ return Buffer.concat([...locals,dir,end]);
+}
 const server=createServer(async(req,res)=>{
  try{
   if(req.url==='/spectator/environment-before.mjs'){res.setHeader('Content-Type','text/javascript');res.end(beforeEnv);return;}
@@ -136,6 +150,37 @@ try{
   await page.waitForTimeout(1500);
   const shot=await page.screenshot();assert.ok(shot.length>20000);
   await mkdir(resolve(root,'dist/battle-audit'),{recursive:true});await writeFile(resolve(root,'dist/battle-audit/battle3d-mobile.png'),shot);
-  assert.deepEqual(errors,[]);await page.close();console.log('3D battle spectator smoke passed');
+  // Third nation: verify the real renderer receives the selected manifest, not the built-in demo.
+  const candidate=structuredClone(fixture);candidate.id='league-test';candidate.name='League <b>fixture</b>';candidate.hulls=candidate.hulls.filter(h=>h.role==='flagship');
+  const meta={schema:'sky-exchange/1',challenge_id:'sky-open-001',profile:2,nation_id:candidate.id,agent:{provider:'test',model:'fixture-model',name:'test fixture'}};
+  const entries=[['submission.json',JSON.stringify(meta)],['nation.json',JSON.stringify(candidate)]];
+  const zip=leagueZip(entries);
+  await page.locator('#league-open').click();
+  await page.locator('#league-import').setInputFiles({name:'invalid.zip',mimeType:'application/zip',buffer:leagueZip([entries[0],['../nation.json',entries[1][1]]])});
+  await page.waitForFunction(()=>document.querySelector('#league-status').dataset.error==='true');
+  assert.equal(await page.locator('#league-left option').count(),4);
+  await page.locator('#league-import').setInputFiles({name:'entry.zip',mimeType:'application/zip',buffer:zip});
+  await page.waitForFunction(()=>document.querySelector('#league-status').textContent.includes('entry.zip: 등록됨'),null,{timeout:60000});
+  assert.equal(await page.locator('#league-left option').count(),5);
+  const key=await page.locator('#league-left').inputValue();assert.match(key,/^league-test--[a-f0-9]{64}$/);
+  await page.locator('#league-right').selectOption(key);assert.equal(await page.locator('#league-start').isDisabled(),true);
+  await page.locator('#league-right').selectOption('demo-fronsen');assert.equal(await page.locator('#league-start').isDisabled(),true);
+  await page.locator('#league-right').selectOption('legacy-fronsen');assert.equal(await page.locator('#league-start').isDisabled(),false);
+  assert.equal(await page.evaluate(()=>window.__match.units.some(u=>u.team==='league-test')),false);
+  await page.locator('#league-start').click();
+  await page.waitForFunction(()=>window.__battleReady&&window.__match.units.some(u=>u.team==='league-test'),null,{timeout:180000});
+  const selected=await page.evaluate(()=>({teams:[...new Set(window.__match.units.map(u=>u.team))].sort(),count:window.__match.units.filter(u=>u.team==='league-test').length,markup:document.querySelector('#t0 h2')?.innerHTML}));
+  assert.deepEqual(selected.teams,['fronsen','league-test']);assert.equal(selected.count,1);
+  await page.waitForFunction(()=>document.querySelector('#t0 h2')?.textContent==='League <b>fixture</b>');
+  assert.equal(await page.locator('#t0 h2 b').count(),0);
+  await page.locator('#league-open').click();
+  assert.equal(await page.locator('#league-left').inputValue(),key);
+  await page.locator('#league-import').setInputFiles({name:'duplicate.zip',mimeType:'application/zip',buffer:zip});
+  await page.waitForFunction(()=>document.querySelector('#league-status').textContent.includes('이미 등록된 제출'),null,{timeout:60000});
+  assert.equal(await page.locator('#league-left option').count(),5);
+  const feedback=page.waitForEvent('download');await page.locator('#league-export').click();const saved=await feedback;
+  const receipt=JSON.parse(await readFile(await saved.path(),'utf8'));assert.equal(receipt.schema,'sky-feedback/1');assert.equal(receipt.participants[0].agent.model,'fixture-model');assert.equal(receipt.participants[0].nation_id,'league-test');assert.ok(receipt.verdict);
+  await page.locator('#league-close').click();
+  assert.deepEqual(errors,[]);await page.close();console.log('3D battle spectator and Open League ZIP selection passed');
  }
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
