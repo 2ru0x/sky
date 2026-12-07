@@ -9,7 +9,7 @@ export function newServiceProtocol(required,{arcade=false}={}){
 }
 export function advanceServiceProtocol(service,{present,dt}){
  if(typeof present!=='boolean'||!Number.isFinite(dt)||dt<0)throw Error('invalid virtual service step');
- if(service.state==='complete')return [];
+ if(service.state==='complete'||service.state==='unavailable')return [];
  if(service.tasks[0].module)return advanceArcadeService(service,{present,dt});
  const changes=[];
  let active=service.tasks.find(task=>task.state!=='complete');
@@ -36,6 +36,7 @@ export function serviceProtocolSnapshot(service){
 
 function advanceArcadeService(service,{present,dt}){
  const changes=[],eps=1e-9,rules=ARCADE_MODULE_RULES;
+ if(present&&dt===0)return changes;
  let active=service.tasks.find(t=>t.state!=='complete');
  function recover(task,amount){
   const m=task.module;
@@ -64,6 +65,14 @@ function advanceArcadeService(service,{present,dt}){
    m.charge=0;m.cooldown=rules.cooldown;m.state='offline';active.state='paused';changes.push('module '+active.id+' offline');
   }else break;
  }
- if(!active)service.state='complete';
+ service.state=!active?'complete':active.module.state==='offline'?'paused':active.module.state==='working'?'working':'ready';
  return changes;
+}
+export function retireArcadeService(service){
+ if(!service?.tasks[0]?.module||service.state==='complete'||service.state==='unavailable')return;
+ service.state='unavailable';
+ for(const task of service.tasks){
+  if(task.state==='complete')continue;
+  task.state='unavailable';task.module.state='unavailable';
+ }
 }
