@@ -77,3 +77,15 @@ assert.deepEqual(arcadeMatch,simulateBattle(pair,{seed:1729,delivery:true,servic
 assert.ok(serviceMatch.frames.every(f=>f.delivery.every(m=>m.service.tasks.every(t=>!t.module))));
 assert.throws(()=>simulateBattle(pair,{delivery:true,arcadeModules:true}));
 console.log('Independent virtual module game replay integration passed');
+
+
+const eased=simulateBattle(pair,{seed:1729,delivery:true,serviceProtocol:true,arcadeModules:true,arcadeMotion:true});
+assert.equal(eased.motionModel,'sky-arcade-motion/1');
+assert.ok(eased.frames.every(f=>f.hulls.every(h=>[...h.p,h.psi,h.gamma,h.roll,h.speed].every(Number.isFinite))));
+assert.ok(eased.frames.some((f,i)=>i>0&&f.hulls.some((h,j)=>{const old=sampleBattle(arcadeMatch,f.t).hulls[j];return JSON.stringify(h.p)!==JSON.stringify(old.p);})));
+assert.ok(eased.frames.some(f=>f.hulls.some((h,j)=>{const old=sampleBattle(arcadeMatch,f.t).hulls[j];return Math.abs(h.psi-old.psi)>.001||Math.abs(h.roll-old.roll)>.001;})));
+assert.deepEqual(eased,simulateBattle(pair,{seed:1729,delivery:true,serviceProtocol:true,arcadeModules:true,arcadeMotion:true}));
+assert.deepEqual(arcadeMatch,simulateBattle(pair,{seed:1729,delivery:true,serviceProtocol:true,arcadeModules:true,arcadeMotion:false}));
+assert.equal(arcadeMatch.motionModel,undefined);
+assert.throws(()=>simulateBattle(pair,{arcadeMotion:'yes'}));
+console.log('Arcade motion runs in the existing simulator');
