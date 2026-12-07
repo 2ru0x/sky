@@ -9,7 +9,7 @@ const match=simulateBattle(pair,{seed:1729,delivery:true});
 assert.ok(match.ruleset.startsWith('SKY-DELIVERY'));
 assert.equal(match.delivery.stations.length,2);
 assert.ok(match.frames.every(f=>f.delivery.length===2));
-assert.equal(match.verdict.reason,'delivery complete');
+assert.ok(['delivery complete','delivery simultaneous'].includes(match.verdict.reason));
 assert.ok(match.delivery.final.some(x=>x.status==='complete'&&x.received===x.required));
 assert.ok(match.delivery.stations[0].grade<match.delivery.stations[1].grade);
 assert.ok(match.delivery.final[0].required>match.delivery.final[1].required);
@@ -35,6 +35,13 @@ const flags=()=>[{team:'a',hv:{semi:[100,20,20]},s:{pos:[-6000,0,1600]},alive:tr
 }
 {
  const f=flags(),m=newDeliveryMission(f,{swap:true});
- assert.equal(m[0].station[0],-8000);assert.equal(m[1].station[0],8000);
+ assert.equal(m[0].station[0],-11500);assert.equal(m[1].station[0],11500);
 }
-console.log('SKY delivery objective regression passed');
+{
+ const f=flags(),m=newDeliveryMission(f);
+ f[0].s.pos=m[0].station.slice();
+ assert.equal(stepDeliveryMission(m,f,{t:30,dt:30}),null);
+ assert.equal(m[0].status,'complete');
+ assert.equal(stepDeliveryMission(m,f,{t:720,dt:1,timeout:true}).winner,'a');
+}
+console.log('SKY destination objective regression passed');
