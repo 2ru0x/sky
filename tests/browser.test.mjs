@@ -237,8 +237,8 @@ try{
   await missionPage.goto('http://127.0.0.1:'+server.address().port+'/dist/battle.html');
   await missionPage.waitForFunction(()=>window.__battleReady===true,null,{timeout:180000});
   await missionPage.waitForFunction(()=>document.querySelectorAll('.mission-line').length===2);
-  const missionInfo=await missionPage.evaluate(()=>{const m=window.__match;window.__setTime(m.verdict.t);return {ruleset:m.ruleset,stations:m.delivery.stations.length,reason:m.verdict.reason,states:m.frames.at(-1).delivery};});
-  assert.ok(missionInfo.ruleset.startsWith('SKY-SERVICE 1.1'));assert.equal(missionInfo.stations,2);assert.ok(missionInfo.reason.startsWith('delivery '));assert.equal(missionInfo.states.length,2);assert.ok(missionInfo.states.every(m=>m.service.tasks.length===3&&m.service.tasks.every(t=>t.module)));
+  const missionInfo=await missionPage.evaluate(()=>{const m=window.__match;window.__setTime(m.verdict.t);return {ruleset:m.ruleset,motionModel:m.motionModel,stations:m.delivery.stations.length,reason:m.verdict.reason,states:m.frames.at(-1).delivery};});
+  assert.ok(missionInfo.ruleset.startsWith('SKY-SERVICE 1.1'));assert.equal(missionInfo.motionModel,'sky-arcade-motion/1');assert.equal(missionInfo.stations,2);assert.ok(missionInfo.reason.startsWith('delivery '));assert.equal(missionInfo.states.length,2);assert.ok(missionInfo.states.every(m=>m.service.tasks.length===3&&m.service.tasks.every(t=>t.module)));
   assert.equal(await missionPage.locator('.service-tasks span').count(),6);
   await missionPage.waitForFunction(()=>document.querySelector('#verdict').textContent.length>0);
   await missionPage.waitForFunction(()=>window.__coastAudit?.meshes===2&&window.__coastAudit.triangles>10000);
@@ -253,7 +253,7 @@ try{
   const sceneFeedback=missionPage.waitForEvent('download');await missionPage.locator('#league-export').click();
   const sceneReceipt=JSON.parse(await readFile(await (await sceneFeedback).path(),'utf8'));
   assert.equal(sceneReceipt.visualCapture.schema,'sky-replay-visual/1');
-  assert.ok(sceneReceipt.visualCapture.timing.samples>0);
+  assert.ok(sceneReceipt.visualCapture.timing.samples>0);assert.equal(sceneReceipt.visualCapture.motionModel,'sky-arcade-motion/1');
   assert.equal(sceneReceipt.visualCapture.missions.length,2);
   await missionPage.locator('#league-close').click();
   const stoppedTime=await missionPage.evaluate(()=>window.__match.events.find(e=>e.type==='delivery service module register offline')?.t);
