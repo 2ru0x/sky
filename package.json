@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node tests/core.test.mjs && node tests/battle.test.mjs && node tests/stability.test.mjs && node tests/league.test.mjs && node tests/delivery.test.mjs && node tests/art-review.test.mjs && node tests/visual-pose.test.mjs && node tests/exhibition-timeline.test.mjs && node tests/review-capture.test.mjs && node tests/replay-display.test.mjs && node tests/service-protocol.test.mjs && node tests/arcade-modules.test.mjs",
+    "test": "node tests/core.test.mjs && node tests/battle.test.mjs && node tests/stability.test.mjs && node tests/league.test.mjs && node tests/delivery.test.mjs && node tests/art-review.test.mjs && node tests/visual-pose.test.mjs && node tests/exhibition-timeline.test.mjs && node tests/review-capture.test.mjs && node tests/replay-display.test.mjs && node tests/service-protocol.test.mjs && node tests/arcade-modules.test.mjs && node tests/sport-pace.test.mjs",
     "battle": "node scripts/battle.mjs",
     "sweep": "node scripts/sweep.mjs",
     "fuzz": "node scripts/fuzz.mjs",
@@ -21,6 +21,7 @@
     "capture:test": "node tests/review-capture.test.mjs",
     "replay-display:test": "node tests/replay-display.test.mjs",
     "service:test": "node tests/service-protocol.test.mjs",
-    "arcade:test": "node tests/arcade-modules.test.mjs"
+    "arcade:test": "node tests/arcade-modules.test.mjs",
+    "sport-pace:test": "node tests/sport-pace.test.mjs"
   }
 }
