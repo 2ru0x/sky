@@ -353,7 +353,7 @@ void main(){
   function directorShot(T) {
     const seg = Math.floor(T / 9), fx = fxIndex(match);
     const de=[...match.events].reverse().find(e=>e.t<=T&&e.t>T-7&&/^delivery (transferring|complete)$/.test(e.type));
-    if(de){const focus=match.units.findIndex(u=>u.team===de.team&&u.role==='flagship');if(focus>=0)return {seg:'delivery'+de.t,focus,kind:'side'};}
+    if(de){const focus=match.units.findIndex(u=>u.team===de.team&&u.role==='flagship');if(focus>=0)return {seg:'delivery'+de.t,focus,kind:'delivery'};}
     // dramatic override: most recent kill / mount loss / collision within 7 s
     const ev = [...match.events].reverse().find(e => e.t <= T && e.t > T - 7 && /destroyed|weapon disabled|collision/.test(e.type));
     let focus, kind;
@@ -369,6 +369,10 @@ void main(){
   function framing(kind, i, T) {
     const h = unitState(i, T), u = match.units[i], R = Math.max(...u.hit.semi), {f, r, up} = (() => { const b = basis(h); return {f: b.f, r: b.r, up: b.u}; })();
     const c = add(h.p, rotOut(h, u.hit.centre)), Z = [0, 0, 1];
+    if(kind==='delivery'&&match.delivery){
+      const station=match.delivery.stations.find(x=>x.team===u.team)?.station;
+      if(station){const radius=match.delivery.rules.radius,mid=mul(add(c,station),.5);return {pos:add(mid,[radius*2.8,radius*1.5,radius*.55]),tgt:mid};}
+    }
     if (kind === 'chase') return {pos: add(add(c, mul(f, -R * 2.6)), mul(Z, R * 0.55)), tgt: add(c, mul(f, R * 1.2))};
     if (kind === 'side') return {pos: add(add(c, mul(r, R * 2.4)), mul(Z, R * 0.25)), tgt: c};
     if (kind === 'low') return {pos: add(add(add(c, mul(Z, -R * 0.9)), mul(f, R * 1.6)), mul(r, R * 0.9)), tgt: add(c, mul(Z, R * 0.1))};
