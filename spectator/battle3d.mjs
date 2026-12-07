@@ -180,7 +180,7 @@ void main(){
 
   // Coastal terrain is actual depth-tested geometry, independent of referee decisions.
   const coastP=program(`attribute vec3 pos,nrm;uniform mat4 vp;varying vec3 wp,N;void main(){wp=pos;N=nrm;gl_Position=vp*vec4(pos,1.);}`,
-    `varying vec3 wp,N;uniform vec3 cam;uniform vec2 center;uniform float cover,pulse; ${ATMOSPHERE_GLSL}${NOISE}${FOG}
+    `varying vec3 wp,N;uniform vec3 cam,cueColor;uniform vec2 center;uniform float cover,pulse; ${ATMOSPHERE_GLSL}${NOISE}${FOG}
 void main(){
  vec3 n=normalize(N);float slope=1.-max(0.,n.y),h=wp.y;
  if(h<0.)discard;
@@ -192,7 +192,7 @@ void main(){
  c=mix(c,rock,smoothstep(.10,.43,slope)*.85+smoothstep(550.,850.,h)*.15);
  c*=.77+.23*max(dot(n,sunDirection()),0.)+.06*(fine-.5);
  float local=exp(-length(wp.xz-center)*.0018)*pulse;
- c+=vec3(1.,.40,.09)*local*.70;
+ c+=cueColor*local*.70;
  gl_FragColor=vec4(fogged(c,wp,cam,cover),1.);
 }`);
   let coastBuffers=[];
@@ -209,9 +209,10 @@ void main(){
     gl.useProgram(coastP.p);gl.uniformMatrix4fv(coastP.u.vp,false,VP);gl.uniform3fv(coastP.u.cam,e);gl.uniform1f(coastP.u.cover,cover);
     for(const [i,item] of coastBuffers.entries()){
       const m=f.delivery?.[i],phase=m?.received??0;
-      const pulse=m?.status==='transferring'?Math.pow(Math.max(0,Math.cos(phase*2.2)),8)*.75:m?.status==='complete'?Math.max(0,1-(T-m.completedAt)/3):0;
+      const pulse=m?.service?(m.status==='complete'?.7:m.status==='transferring'?.35+.15*Math.sin(T*2):0):m?.status==='transferring'?Math.pow(Math.max(0,Math.cos(phase*2.2)),8)*.75:m?.status==='complete'?Math.max(0,1-(T-m.completedAt)/3):0;
       gl.uniform2fv(coastP.u.center,[item.entry.station[0],-item.entry.station[1]]);
       gl.uniform1f(coastP.u.pulse,pulse);
+      gl.uniform3fv(coastP.u.cueColor,m?.service?(m.status==='complete'?[.28,.85,.53]:[.25,.63,.9]):[1,.4,.09]);
       gl.bindBuffer(gl.ARRAY_BUFFER,item.buf);disableAll();bindAttr(coastP,'pos',3,24,0);bindAttr(coastP,'nrm',3,24,12);gl.drawArrays(gl.TRIANGLES,0,item.count);
     }
     window.__coastAudit={meshes:coastBuffers.length,triangles:coastBuffers.reduce((a,b)=>a+b.count/3,0)};
@@ -221,7 +222,7 @@ void main(){
   function coastEventFX(f,T,glow,smoke,lights){
     if(!match.delivery)return;
     for(const [i,entry] of match.delivery.stations.entries()){
-      const m=f.delivery?.[i];if(!m||m.received<=0)continue;
+      const m=f.delivery?.[i];if(!m||m.service||m.received<=0)continue;
       const recent=m.status==='transferring'||(m.status==='complete'&&T-m.completedAt<6);
       if(!recent)continue;
       const phase=m.status==='complete'?T-m.completedAt:m.received%3;
