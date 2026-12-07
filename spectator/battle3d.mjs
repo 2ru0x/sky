@@ -555,9 +555,10 @@ void main(){
     for (const ti of [0, 1]) {
       const n = nations[ti], us = match.units.filter(u => u.team === n.id), flag = us.find(u => u.role === 'flagship'), fh = f.hulls[flag.index];
       const mission=replayMissionDisplay(f.delivery?.[ti]);
+      const taskText=mission?.tasks.length?'<div class="service-tasks">'+mission.tasks.map(task=>'<span data-state="'+escapeName(task.state)+'">'+task.label+' '+Math.round(task.progress*100)+'%</span>').join('')+'</div>':'';
       const missionText=mission?'<div class="mission-line">'+mission.label+' · '+Math.round(100*mission.shown)+'% '+(mission.kind==='objective'?'목표':'항로')+'</div><div class="mission-track"><i style="width:'+Math.round(100*mission.shown)+'%;background:'+TEAM_COL[ti]+'"></i></div>':'';
       const activeCount=us.filter(u=>f.hulls[u.index].alive).length;
-      $('t'+ti).innerHTML='<h2 style="color:'+TEAM_COL[ti]+'">'+escapeName(n.name)+'</h2>'+missionText+'<small>'+escapeName(flag.name)+' · '+(fh.alive?'활동 중':'이탈')+' · '+activeCount+'/'+us.length+'기</small><div class="replay-note">선체 상태 '+Math.round(100*Math.max(0,fh.hp)/flag.hpMax)+'%</div>';
+      $('t'+ti).innerHTML='<h2 style="color:'+TEAM_COL[ti]+'">'+escapeName(n.name)+'</h2>'+missionText+taskText+'<small>'+escapeName(flag.name)+' · '+(fh.alive?'활동 중':'이탈')+' · '+activeCount+'/'+us.length+'기</small><div class="replay-note">선체 상태 '+Math.round(100*Math.max(0,fh.hp)/flag.hpMax)+'%</div>';
 
     }
     $('clock').textContent = mmss(T) + ' / ' + mmss(match.frames.at(-1).t);
@@ -594,7 +595,7 @@ void main(){
     await new Promise(resolve=>setTimeout(resolve,30));
     try {
       const selectedNations=pair.map(e=>e.nation);
-      const next=simulateBattle(selectedNations,{seed,swap,delivery:params.get('mode')!=='legacy'});
+      const next=simulateBattle(selectedNations,{seed,swap,delivery:params.get('mode')!=='legacy',serviceProtocol:params.get('mode')!=='legacy'&&params.get('mode')!=='delivery'});
       nations=selectedNations;match=next;
       buildShips();buildClouds();buildCoasts();
       activePair=pair;displayEvents=replayDisplayEvents(match);drawSamples=[];lastVisualReceipt=null;pendingCapture=false;feedKey='';T=0;lastFeedT=0;playing=true;$('play').textContent='⏸';$('feed').replaceChildren();
