@@ -15,15 +15,17 @@ const fxAdd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const FX_WIND = [3.5, 1.2];          // m/s drift for smoke, cosmetic
 const FX_FALL = 9.81 * 0.55;         // wreck sink acceleration (drag-limited), cosmetic
 
+const fxCache=new WeakMap();
+export function fxEventUnit(match,event){return match.units.find(u=>u.team===event.team&&u.id===event.hull);}
 export function fxIndex(match) {
-  if (match.__fx) return match.__fx;
-  const byId = new Map(match.units.map(u => [u.id, u.index])), deaths = new Map(), blasts = [];
+  if (fxCache.has(match)) return fxCache.get(match);
+  const byId = new Map(match.units.map(u => [JSON.stringify([u.team,u.id]), u.index])), deaths = new Map(), blasts = [];
   for (const e of match.events) {
-    const i = byId.get(e.hull);
+    const i = byId.get(JSON.stringify([e.team,e.hull]));
     if (e.type === "destroyed" && i !== undefined) deaths.set(i, e.t);
     if ((e.type === "weapon disabled" || e.type === "collision") && i !== undefined) blasts.push({t: e.t, i, weapon: e.weapon ?? null, big: e.type === "collision"});
   }
-  return (match.__fx = {deaths, blasts});
+  const result={deaths,blasts};fxCache.set(match,result);return result;
 }
 // dead hulls keep sinking and tumbling instead of freezing in the sky
 export function fxWreck(match, i, T, x) {
