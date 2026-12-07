@@ -45,6 +45,8 @@ body:not(.ui-minimal) #ui-toggle{top:auto;bottom:calc(max(10px,env(safe-area-ins
 #league-status[data-error=true]{color:#ffb4a6}#league-start{background:#dfe9ed;color:#152128;font-weight:650}#league-start:disabled{opacity:.38}
 @media(max-width:420px){#league-dialog{padding:16px}.league-actions{flex-wrap:wrap}}
 .mission-line{margin-top:6px;color:#d8e6e9;font-size:11px;font-weight:550;letter-spacing:.01em}.mission-track{height:3px;border-radius:2px;background:#ffffff20;overflow:hidden;margin-top:3px}.mission-track i{display:block;height:100%}
+
+.team h2,.team small{overflow-wrap:anywhere}.mission-line{font-variant-numeric:tabular-nums}.mission-track i{transition:none}.feed div{animation:none}.feed{bottom:calc(var(--sky-controls-height,118px) + 8px)}body:not(.ui-minimal) #ui-toggle{bottom:calc(var(--sky-controls-height,118px) + 8px);top:auto}.bottom select{max-width:min(180px,45vw)}.bottom button{white-space:nowrap}.replay-note{font-size:10px;color:#9badb6}.team .esc{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -58,7 +60,7 @@ body:not(.ui-minimal) #ui-toggle{top:auto;bottom:calc(max(10px,env(safe-area-ins
 <div id="labels"></div>
 <div class="bottom">
   <div class="row"><button id="play">⏸</button><select id="speed"><option value="1">1×</option><option value="4">4×</option><option value="8" selected>8×</option><option value="16">16×</option><option value="32">32×</option></select><input id="time" type="range" min="0" max="3600" step="0.1" value="0"><button id="next" title="다음 사건">⏭ 사건</button></div>
-  <div class="row"><select id="cam"><option value="director">감독 카메라</option><option value="chase">추적</option><option value="orbit">자유 궤도</option><option value="tactical">전술 조감</option></select><select id="focus"></select><span class="hint">시드</span><input id="seed" type="number" value="1729" min="0" max="4294967295" style="width:96px"><label class="hint"><input type="checkbox" id="swap"> 진영 교대</label><button id="league-open" type="button">참가국</button><button id="rerun">다시 시뮬레이션</button><a class="hint" href="battle-lite.html" style="color:#9fb0b6">기존 2D 시연</a></div>
+  <div class="row"><select id="cam"><option value="director">감독 카메라</option><option value="chase">추적</option><option value="orbit">자유 궤도</option><option value="tactical">전술 조감</option></select><select id="focus"></select><span class="hint">시드</span><input id="seed" type="number" value="1729" min="0" max="4294967295" style="width:96px"><label class="hint"><input type="checkbox" id="swap"> 진영 교대</label><button id="league-open" type="button">참가국</button><button id="rerun">다시 시뮬레이션</button><button id="replay-capture" type="button" title="현재 경기 장면 저장">장면 PNG</button><a class="hint" href="battle-lite.html" style="color:#9fb0b6">기존 2D 시연</a></div>
 </div>
 <button id="ui-toggle" type="button" aria-label="UI 숨기기" aria-pressed="false" title="UI 숨기기 (H)">
 <svg class="hide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 12h8"/></svg>
