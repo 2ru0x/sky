@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {simulateBattle} from '../engine/battle.mjs';
+import {simulateBattle,sampleBattle} from '../engine/battle.mjs';
 import {newDeliveryMission,stepDeliveryMission,deliveryGrade,DELIVERY_RULES} from '../engine/delivery.mjs';
 import {buildCoastMesh} from '../spectator/coast.mjs';
 // Deliberately unarmed synthetic test meshes, not participant designs.
@@ -62,3 +62,18 @@ assert.deepEqual(serviceMatch,simulateBattle(pair,{seed:1729,delivery:true,servi
 assert.ok(match.frames.every(f=>f.delivery.every(m=>m.service===undefined)));
 assert.throws(()=>simulateBattle(pair,{serviceProtocol:true}));
 console.log('Neutral service integration passed');
+
+const arcadeMatch=simulateBattle(pair,{seed:1729,delivery:true,serviceProtocol:true,arcadeModules:true});
+assert.ok(arcadeMatch.ruleset.startsWith('SKY-SERVICE 1.1'));
+assert.ok(arcadeMatch.frames.every(f=>f.delivery.every(m=>m.service.tasks.every(t=>t.module))));
+assert.ok(arcadeMatch.delivery.final.some(m=>m.status==='complete'));
+const stopped=arcadeMatch.events.find(e=>e.type==='delivery service module register offline');
+assert.ok(stopped);
+const offline=sampleBattle(arcadeMatch,stopped.t).delivery.find(m=>m.team===stopped.team);
+assert.equal(offline.service.tasks[0].module.state,'offline');
+assert.equal(offline.service.tasks[1].module.state,'ready');
+assert.ok(arcadeMatch.events.some(e=>e.type==='delivery service module register online'));
+assert.deepEqual(arcadeMatch,simulateBattle(pair,{seed:1729,delivery:true,serviceProtocol:true,arcadeModules:true}));
+assert.ok(serviceMatch.frames.every(f=>f.delivery.every(m=>m.service.tasks.every(t=>!t.module))));
+assert.throws(()=>simulateBattle(pair,{delivery:true,arcadeModules:true}));
+console.log('Independent virtual module game replay integration passed');
