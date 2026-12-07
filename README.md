@@ -28,3 +28,6 @@ The 2D/3D spectator starts with an expanded exhibition roster (Arken 9, Fronsen 
 
 ## Destination objective (SKY-DELIVERY 1.0)
 The default 3D page now uses a fictional neutral-station transfer objective rather than elimination as its verdict. Each flagship follows a shared game course; reaching the marker starts virtual transfer. One flagship loss is not an immediate opponent victory. The authored envelope affects only a provisional dimensionless service-duration score; this is not a physical flight or targeting upgrade. World-space destination rings, event camera, progress HUD and match feedback read the same replay state. Add `?mode=legacy` to the 3D URL to replay the frozen elimination rules. Run `npm run delivery:test` for the objective regression; the existing browser suite checks the new default separately.
+
+
+SKY-DELIVERY 1.1 replaces the destination rings with seeded 3D coastline meshes and replay-driven stylized ground effects. The wider course and common scoring window remove the first-arrival automatic win. Terrain is scenery, not a new physical collision or ground-weapon model. Run the existing delivery regression for mesh and scoring invariants.
