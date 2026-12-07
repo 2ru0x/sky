@@ -8,6 +8,7 @@ import {validateNation,assertFleetProfile} from '../sdk/validate.mjs';
 import {poseVisual} from '../sdk/visual.mjs';
 import {WEAPONS, DEFAULT_DOCTRINE, toHullFrame, mountFrame} from './arms.mjs';
 import {CATALOG} from './catalog.mjs';
+import {DELIVERY_RULES,newDeliveryMission,deliveryCourse,deliverySnapshot,stepDeliveryMission} from './delivery.mjs';
 
 export const BATTLE = Object.freeze({
   ruleset: "SKY-BAT 1.0",
@@ -126,9 +127,10 @@ export function checkSizeClass(h, hv = hitVolume(h)) {
 }
 
 // ---------------------------------------------------------------- simulation
-export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BATTLE.minutes} = {}) {
+export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BATTLE.minutes, delivery = false} = {}) {
   if (!Array.isArray(nations) || nations.length !== 2 || nations[0].id === nations[1].id || !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw Error("invalid battle");
   if (!(Number.isFinite(minutes) && minutes > 0 && minutes <= BATTLE.minutes)) throw Error("invalid battle length");
+  if(typeof delivery!=='boolean')throw Error('invalid delivery option');
   assertFleetProfile(nations);
   nations.forEach(validateNation);
   for (const n of nations) for (const h of n.hulls) checkSizeClass(h);
@@ -160,6 +162,7 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
   });
   const teamsOf = ti => units.filter(u => u.teamIndex === ti);
   const flagshipOf = ti => units.find(u => u.teamIndex === ti && u.role === "flagship");
+  const mission = delivery ? newDeliveryMission([flagshipOf(0),flagshipOf(1)],{swap}) : null;
   const stats = nations.map(n => ({id: n.id, roundsFired: 0, hits: 0, damageDealt: 0, damageTaken: 0, losses: 0, weaponsDisabled: 0, collisions: 0, collisionDamage: 0, friendlyFire: 0}));
   const shots = [], live = [], events = [], frames = [];
   const seen = [new Map(), new Map()], known = [new Map(), new Map()];   // per team: unit index -> last seen time / position
@@ -169,7 +172,7 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
   const event = (t, type, u, extra = {}) => events.push({t: r1(t), type, team: u?.team ?? "referee", hull: u?.id ?? null, ...extra});
   const contacts = (ti, t) => units.filter(e => e.alive && e.teamIndex !== ti && seen[ti].has(e.index) && t - seen[ti].get(e.index) <= BATTLE.contactMemory);
 
-  const saveFrame = t => frames.push({t: r1(t), cover: r3(cover), contacts: [0, 1].map(ti => contacts(ti, t).map(e => e.index)),
+  const saveFrame = t => frames.push({t: r1(t), cover: r3(cover), ...(mission?{delivery:deliverySnapshot(mission)}:{}), contacts: [0, 1].map(ti => contacts(ti, t).map(e => e.index)),
     hulls: units.map(u => ({i: u.index, p: u.s.pos.map(r1), psi: r3(u.s.psi), gamma: r3(u.s.gamma), roll: r3(u.roll), speed: r1(u.s.speed), hp: r1(u.hp), alive: u.alive, mode: u.mode, prop: r3(u.prop), bridge: r3(u.bridge),
       w: u.weapons.map(w => [r1(w.yaw), r1(w.pitch), w.rounds, w.disabled ? 1 : 0])}))});
 
@@ -382,14 +385,19 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
     const t = k * dt;
     cover = cloudCover(t, coverPhase);
     const alive = units.filter(u => u.alive);
-    const cmds = alive.map(u => [u, intent(u, t)]);
+    const cmds = alive.map(u => {
+      const cmd=intent(u,t);
+      if(mission&&u.role==='flagship'&&!['avoid','recover'].includes(u.mode)){u.mode='delivery';return [u,deliveryCourse(mission[u.teamIndex],u)];}
+      return [u,cmd];
+    });
     for (const [u, c] of cmds) fly(u, c);
     collisions(t);
     detect(t);
     for (const u of alive) if (u.alive) fireControl(u, t);
     ballistics(t);
     const f0 = flagshipOf(0), f1 = flagshipOf(1);
-    if (!f0.alive || !f1.alive) {
+    if(mission){verdict=stepDeliveryMission(mission,[f0,f1],{t,dt,timeout:k===steps,onEvent:(status,u)=>event(t,'delivery '+status,u)});}
+    else if (!f0.alive || !f1.alive) {
       verdict = !f0.alive && !f1.alive ? {winner: null, reason: "mutual destruction", t: r1(t)} : {winner: nations[f0.alive ? 0 : 1].id, reason: "flagship destroyed", t: r1(t)};
     } else if (k === steps) {
       const frac = u => u.hp / u.perf.hpMax, fleet = ti => teamsOf(ti).reduce((s, u) => s + u.hp, 0) / teamsOf(ti).reduce((s, u) => s + u.perf.hpMax, 0);
@@ -405,7 +413,8 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
   for (const u of units) for (const w of u.weapons) if (w.initial !== w.rounds + w.fired) throw Error("ammunition conservation failure");
   if (shots.length !== stats.reduce((s, x) => s + x.roundsFired, 0)) throw Error("shot table mismatch");
   return {
-    version: 4, ruleset: nations[0].version===3?'SKY-BAT 1.1 (expanded roster)':BATTLE.ruleset, mode: "battle", seed, swap, minutes, dt, clouds,
+    version: 4, ruleset: mission ? DELIVERY_RULES.id+' / v'+nations[0].version : nations[0].version===3?'SKY-BAT 1.1 (expanded roster)':BATTLE.ruleset, mode: "battle", seed, swap, minutes, dt, clouds,
+    ...(mission?{delivery:{rules:DELIVERY_RULES,stations:mission.map(m=>({team:m.team,station:m.station,grade:m.grade})),final:deliverySnapshot(mission)}}:{}),
     units: units.map(u => ({index: u.index, team: u.team, id: u.id, name: u.name, role: u.role, doctrine: u.doctrine, hpMax: u.perf.hpMax, armor: u.perf.armor, vmax: r1(u.perf.vmax), turnDeg: r1(u.perf.turn / D2R), hit: {centre: u.hv.centre.map(r1), semi: u.hv.semi.map(r1)},
       weapons: u.weapons.map(w => ({id: w.id, class: w.cls, at: w.at.map(r1), arc: w.arc, frame: w.frame, yawJoint: w.yawJoint, pitchJoint: w.pitchJoint, initial: w.initial, remaining: w.rounds, fired: w.fired, hits: w.hits, disabled: w.disabled}))})),
     stats: stats.map(s => ({...s, damageDealt: r1(s.damageDealt), damageTaken: r1(s.damageTaken), collisionDamage: r1(s.collisionDamage), friendlyFire: r1(s.friendlyFire), accuracy: s.roundsFired ? Math.round(s.hits / s.roundsFired * 1000) / 1000 : 0})),
