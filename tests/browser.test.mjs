@@ -62,6 +62,22 @@ try{
   const feedback=reviewPage.waitForEvent('download');await reviewPage.locator('#feedback').click();
   const receipt=JSON.parse(await readFile(await (await feedback).path(),'utf8'));
   assert.equal(receipt.sessionPoseEvidence.display.full.renderer,'webgl');assert.equal(receipt.exhibition.time,0);assert.equal(receipt.exhibition.event.owner.hull,'display');
+  assert.equal(receipt.visualCapture.schema,'sky-visual-capture/1');
+  assert.equal(receipt.visualCapture.pose,'rest');
+  assert.equal(receipt.visualCapture.geometry.triangleVisitsPerDraw,8);
+  assert.ok(receipt.visualCapture.timing.samples>=1);
+  assert.ok(await reviewPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  const reviewAudit=resolve(root,'dist/review-audit');await mkdir(reviewAudit,{recursive:true});
+  for(const pose of ['rest','middle','full']){
+   await reviewPage.locator('[data-pose="'+pose+'"]').click();
+   const download=reviewPage.waitForEvent('download');await reviewPage.locator('#capture').click();
+   const png=await readFile(await (await download).path());
+   assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+   await writeFile(resolve(reviewAudit,pose+'.png'),png);
+  }
+  const auditDownload=reviewPage.waitForEvent('download');await reviewPage.locator('#feedback').click();
+  await writeFile(resolve(reviewAudit,'feedback.json'),await readFile(await (await auditDownload).path()));
+  await reviewPage.screenshot({path:resolve(reviewAudit,'mobile.png'),fullPage:true});
   assert.deepEqual(reviewErrors,[]);await reviewPage.close();
  }
 
