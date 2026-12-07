@@ -12,7 +12,7 @@ import {poseVisual} from '../sdk/visual.mjs';
 import {toHullFrame} from '../engine/arms.mjs';
 import {ATMOSPHERE_GLSL, atmosphereCover} from './atmosphere.mjs';
 import {SURFACES} from './surface.mjs';
-import {fxIndex, fxWreck} from './effects.mjs';
+import {fxIndex, fxWreck, fxEventUnit} from './effects.mjs';
 
 (async function battle3d() {
   const $ = id => document.getElementById(id);
@@ -381,7 +381,7 @@ void main(){
     // dramatic override: most recent kill / mount loss / collision within 7 s
     const ev = [...match.events].reverse().find(e => e.t <= T && e.t > T - 7 && /destroyed|weapon disabled|collision/.test(e.type));
     let focus, kind;
-    if (ev) { focus = match.units.findIndex(u => u.id === ev.hull); kind = ev.type === 'destroyed' ? 'orbit' : 'side'; }
+    if (ev) { focus = fxEventUnit(match,ev)?.index??0; kind = ev.type === 'destroyed' ? 'orbit' : 'side'; }
     else {
       const alive = match.units.filter(u => fxWreck(match, u.index, T, sampleBattle(match, T).hulls[u.index]).alive);
       const flags = alive.filter(u => u.role === 'flagship'), pool = seg % 3 === 2 && alive.length > flags.length ? alive.filter(u => u.role !== 'flagship') : flags;
@@ -556,7 +556,7 @@ void main(){
     if (Math.abs(T - lastFeedT) > 30) { $('feed').innerHTML = ''; lastFeedT = T; }
     for (const e of match.events) if (e.t > lastFeedT && e.t <= T && /destroyed|weapon disabled|propulsion damaged|bridge damaged|collision|contact$|verdict|delivery (transferring|complete|lost)/.test(e.type)) {
       const KO = {destroyed: '격추', 'weapon disabled': '포좌 파손', 'propulsion damaged': '추진부 손상', 'bridge damaged': '함교 손상', collision: '충돌', contact: '적 포착', verdict: '판정','delivery transferring':'모의 포격 연출 시작','delivery complete':'목표 달성','delivery lost':'임무 불가'};
-      const u = match.units.find(x => x.id === e.hull), d = document.createElement('div');
+      const u = fxEventUnit(match,e), d = document.createElement('div');
       d.style.borderColor = u ? TEAM_COL[teamIdx(u.team)] : '#fff'; d.textContent = `${mmss(e.t)} ${u ? u.name : ''} ${KO[e.type] ?? e.type}${e.weapon ? ' (' + e.weapon + ')' : ''}${e.by ? ' ← ' + (match.units.find(x => x.id === e.by)?.name ?? e.by) : ''}`;
       $('feed').appendChild(d); while ($('feed').children.length > 6) $('feed').firstChild.remove();
     }
