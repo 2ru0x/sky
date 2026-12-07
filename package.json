@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node tests/core.test.mjs && node tests/battle.test.mjs && node tests/stability.test.mjs && node tests/league.test.mjs && node tests/delivery.test.mjs && node tests/art-review.test.mjs && node tests/visual-pose.test.mjs",
+    "test": "node tests/core.test.mjs && node tests/battle.test.mjs && node tests/stability.test.mjs && node tests/league.test.mjs && node tests/delivery.test.mjs && node tests/art-review.test.mjs && node tests/visual-pose.test.mjs && node tests/exhibition-timeline.test.mjs",
     "battle": "node scripts/battle.mjs",
     "sweep": "node scripts/sweep.mjs",
     "fuzz": "node scripts/fuzz.mjs",
@@ -16,6 +16,7 @@
     "league:test": "node tests/league.test.mjs",
     "delivery:test": "node tests/delivery.test.mjs",
     "art:test": "node tests/art-review.test.mjs",
-    "pose:test": "node tests/visual-pose.test.mjs"
+    "pose:test": "node tests/visual-pose.test.mjs",
+    "exhibition:test": "node tests/exhibition-timeline.test.mjs"
   }
 }
