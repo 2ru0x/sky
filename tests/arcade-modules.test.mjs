@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {newServiceProtocol,advanceServiceProtocol,serviceProtocolSnapshot} from '../engine/service-protocol.mjs';
 import {replayModuleBindings,replayModuleTint,replayMissionDisplay} from '../spectator/replay-display.mjs';
+import {newDeliveryMission,stepDeliveryMission,deliverySnapshot} from '../engine/delivery.mjs';
 const service=newServiceProtocol(12,{arcade:true});
 assert.ok(service.tasks.every(t=>t.module?.state==='ready'),'independent arcade module states required');
 const before=service.tasks[1].module.charge;
@@ -41,3 +42,37 @@ assert.deepEqual(base,[.6,.5,.4]);
 assert.deepEqual([...replayModuleBindings({parts:[{id:'body',material:'body'}]})],[]);
 const display=replayMissionDisplay({status:'transferring',progress:1,received:2,required:12,service:{tasks:[{id:'register',state:'paused',elapsed:2,required:4,module:{state:'offline',charge:0,cooldown:1}}]}});
 assert.equal(display.tasks[0].module.state,'offline');
+
+{
+ const s=newServiceProtocol(12,{arcade:true});
+ const initial=JSON.stringify(s);
+ assert.deepEqual(advanceServiceProtocol(s,{present:true,dt:0}),[]);
+ assert.equal(JSON.stringify(s),initial);
+ advanceServiceProtocol(s,{present:true,dt:2});
+ assert.equal(s.state,'paused');
+ advanceServiceProtocol(s,{present:true,dt:.5});
+ assert.equal(s.state,'paused');
+ advanceServiceProtocol(s,{present:true,dt:.5});
+ assert.equal(s.state,'ready');
+}
+{
+ const flags=[{team:'a',hv:{semi:[100,30,30]},s:{pos:[0,0,0]},alive:true},{team:'b',hv:{semi:[100,30,30]},s:{pos:[0,0,0]},alive:true}];
+ const missions=newDeliveryMission(flags,{protocol:true,arcade:true});
+ flags[0].s.pos=missions[0].station.slice();
+ stepDeliveryMission(missions,flags,{t:10,dt:10});
+ const before=serviceProtocolSnapshot(missions[0].service);
+ assert.equal(before.tasks[0].state,'complete');
+ flags[0].alive=false;stepDeliveryMission(missions,flags,{t:11,dt:1});
+ const snap=deliverySnapshot(missions)[0],view=replayMissionDisplay(snap);
+ assert.equal(snap.status,'lost');
+ assert.equal(snap.service.state,'unavailable');
+ assert.equal(snap.service.tasks[0].module.state,'complete');
+ assert.equal(snap.service.tasks[1].module.state,'unavailable');
+ assert.equal(view.tasks[0].module.state,'complete');
+ assert.equal(view.tasks[1].module.state,'unavailable');
+ assert.equal(view.shown,view.completion);
+ assert.equal(view.kind,'objective');
+ const immutable=JSON.stringify(snap.service);
+ advanceServiceProtocol(missions[0].service,{present:true,dt:100});
+ assert.equal(JSON.stringify(serviceProtocolSnapshot(missions[0].service)),immutable);
+}
