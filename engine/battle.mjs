@@ -127,9 +127,10 @@ export function checkSizeClass(h, hv = hitVolume(h)) {
 }
 
 // ---------------------------------------------------------------- simulation
-export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BATTLE.minutes, delivery = false, serviceProtocol = false, arcadeModules = false} = {}) {
+export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BATTLE.minutes, delivery = false, serviceProtocol = false, arcadeModules = false, arcadeMotion = false} = {}) {
   if (!Array.isArray(nations) || nations.length !== 2 || nations[0].id === nations[1].id || !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw Error("invalid battle");
   if (!(Number.isFinite(minutes) && minutes > 0 && minutes <= BATTLE.minutes)) throw Error("invalid battle length");
+  if(typeof arcadeMotion!=='boolean')throw Error('invalid arcade motion option');
   if(typeof delivery!=='boolean'||typeof serviceProtocol!=='boolean'||(serviceProtocol&&!delivery)||typeof arcadeModules!=='boolean'||(arcadeModules&&!serviceProtocol))throw Error('invalid delivery option');
   assertFleetProfile(nations);
   nations.forEach(validateNation);
@@ -254,13 +255,17 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
   function fly(u, cmd) {
     const s = u.s, turn = u.perf.turn * (0.5 + 0.5 * u.prop);
     const dPsi = clampN(wrap(cmd.want - s.psi), -turn * dt, turn * dt);
-    s.psi = wrap(s.psi + dPsi);
-    u.roll = clampN(Math.atan2(dPsi / dt * s.speed, g), -1.0, 1.0) * (u.role === "flagship" ? 0.25 : 1);
+    // Fictional game-state easing, not a physical aircraft model.
+    const response=arcadeMotion?.65:1;
+    s.psi = wrap(s.psi + dPsi * response);
+    const nextRoll = clampN(Math.atan2(dPsi / dt * s.speed, g), -1.0, 1.0) * (u.role === "flagship" ? 0.25 : 1);
+    u.roll = arcadeMotion ? u.roll + (nextRoll-u.roll)*response : nextRoll;
     const health = (0.55 + 0.45 * Math.sqrt(u.hp / u.perf.hpMax)) * (0.4 + 0.6 * u.prop);
     const vcap = u.perf.vmax * health;
     s.speed = clampN(s.speed + clampN(cmd.spd * health - s.speed, -u.perf.accel * dt, u.perf.accel * dt), 0.25 * vcap, vcap);
     const vz = clampN((cmd.alt - s.pos[2]) * 0.08, -u.perf.climb, u.perf.climb);
-    s.gamma = Math.asin(clampN(vz / Math.max(1, s.speed), -0.5, 0.5));
+    const nextGamma = Math.asin(clampN(vz / Math.max(1, s.speed), -0.5, 0.5));
+    s.gamma = arcadeMotion ? s.gamma + (nextGamma-s.gamma)*response : nextGamma;
     s.pos = add(s.pos, mul(forward(s), s.speed * dt));
   }
 
@@ -414,7 +419,7 @@ export function simulateBattle(nations, {seed = 1729, swap = false, minutes = BA
   for (const u of units) for (const w of u.weapons) if (w.initial !== w.rounds + w.fired) throw Error("ammunition conservation failure");
   if (shots.length !== stats.reduce((s, x) => s + x.roundsFired, 0)) throw Error("shot table mismatch");
   return {
-    version: 4, ruleset: mission ? (arcadeModules?'SKY-SERVICE 1.1':serviceProtocol?'SKY-SERVICE 1.0':DELIVERY_RULES.id)+' / v'+nations[0].version : nations[0].version===3?'SKY-BAT 1.1 (expanded roster)':BATTLE.ruleset, mode: "battle", seed, swap, minutes, dt, clouds,
+    version: 4, ruleset: mission ? (arcadeModules?'SKY-SERVICE 1.1':serviceProtocol?'SKY-SERVICE 1.0':DELIVERY_RULES.id)+' / v'+nations[0].version : nations[0].version===3?'SKY-BAT 1.1 (expanded roster)':BATTLE.ruleset, mode: "battle", seed, swap, minutes, dt, clouds, ...(arcadeMotion?{motionModel:"sky-arcade-motion/1"}:{}),
     ...(mission?{delivery:{rules:serviceProtocol?{...DELIVERY_RULES,id:arcadeModules?'SKY-SERVICE 1.1':'SKY-SERVICE 1.0',protocol:arcadeModules?'neutral-arcade-modules':'neutral-service'}:DELIVERY_RULES,stations:mission.map(m=>({team:m.team,station:m.station,grade:m.grade})),final:deliverySnapshot(mission)}}:{}),
     units: units.map(u => ({index: u.index, team: u.team, id: u.id, name: u.name, role: u.role, doctrine: u.doctrine, hpMax: u.perf.hpMax, armor: u.perf.armor, vmax: r1(u.perf.vmax), turnDeg: r1(u.perf.turn / D2R), hit: {centre: u.hv.centre.map(r1), semi: u.hv.semi.map(r1)},
       weapons: u.weapons.map(w => ({id: w.id, class: w.cls, at: w.at.map(r1), arc: w.arc, frame: w.frame, yawJoint: w.yawJoint, pitchJoint: w.pitchJoint, initial: w.initial, remaining: w.rounds, fired: w.fired, hits: w.hits, disabled: w.disabled}))})),
