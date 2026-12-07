@@ -68,7 +68,9 @@ body:not(.ui-minimal) #ui-toggle{top:auto;bottom:calc(max(10px,env(safe-area-ins
   <p>제출 ZIP을 등록하고 같은 프로필의 두 국가를 선택해. 기존 복제 시연과 원본 리그는 별도야.</p>
   <label class="league-field">참가국 A<select id="league-left"></select><small id="league-left-detail"></small></label>
   <label class="league-field">참가국 B<select id="league-right"></select><small id="league-right-detail"></small></label>
-  <label for="league-import">SKY-SUBMISSION.zip 등록 (현재 탭)</label><input type="file" id="league-import" accept=".zip,application/zip" multiple>
+  <label for="league-import">SKY-SUBMISSION.zip 등록 (이 브라우저)</label><input type="file" id="league-import" accept=".zip,application/zip" multiple>
+  <p id="league-registry-note" class="hint"></p>
+  <button id="league-clear-local" type="button">로컬 저장 삭제</button>
   <div id="league-status" role="status" aria-live="polite"></div>
   <div class="league-actions"><button id="league-export" type="button">경기 피드백 JSON</button><button id="league-start" type="button">선택한 국가로 시작</button></div>
 </dialog>
