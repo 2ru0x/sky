@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node tests/core.test.mjs && node tests/battle.test.mjs && node tests/stability.test.mjs && node tests/league.test.mjs && node tests/delivery.test.mjs",
+    "test": "node tests/core.test.mjs && node tests/battle.test.mjs && node tests/stability.test.mjs && node tests/league.test.mjs && node tests/delivery.test.mjs && node tests/art-review.test.mjs",
     "battle": "node scripts/battle.mjs",
     "sweep": "node scripts/sweep.mjs",
     "fuzz": "node scripts/fuzz.mjs",
@@ -14,6 +14,7 @@
     "sdk:pack": "node scripts/package-sdk.mjs",
     "sdk:test": "node tests/sdk-package.test.mjs",
     "league:test": "node tests/league.test.mjs",
-    "delivery:test": "node tests/delivery.test.mjs"
+    "delivery:test": "node tests/delivery.test.mjs",
+    "art:test": "node tests/art-review.test.mjs"
   }
 }
