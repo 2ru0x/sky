@@ -1,3 +1,4 @@
+import {buildCoastMesh} from './coast.mjs';
 // SKY-BAT real-time 3D spectator. Presentation only: everything drawn here is derived from the
 // deterministic replay (frames, shot table, events) produced by engine/battle.mjs. Nothing feeds back.
 // World frame of the replay: x/y horizontal, z up (metres). GL frame here: x, y up, -z = world y.
@@ -174,26 +175,43 @@ void main(){
   const lineP = program(`attribute vec3 p;attribute vec4 col;attribute float side;uniform mat4 vp;varying vec4 vc;varying float s;void main(){vc=col;s=side;gl_Position=vp*vec4(p,1.);}`,
     `varying vec4 vc;varying float s;void main(){float g=1.-abs(s);gl_FragColor=vec4(vc.rgb*vc.a*g*g,1.);}`);
 
-  // World-space destination indicator, not a physical target.
-  const deliveryP=program('attribute vec3 p;uniform mat4 vp;void main(){gl_Position=vp*vec4(p,1.);}','uniform vec4 color;void main(){gl_FragColor=color;}');
-  const deliveryBuf=gl.createBuffer();
-  function drawDeliveryStations(f,VP,T){
-    if(!match.delivery)return;
-    gl.useProgram(deliveryP.p);gl.uniformMatrix4fv(deliveryP.u.vp,false,VP);
-    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-    for(const [i,entry] of match.delivery.stations.entries()){
-      const [x,y,z]=entry.station,r=match.delivery.rules.radius,status=f.delivery?.[i]?.status;
-      const rgb=status==='complete'?[.58,1,.72]:i?[1,.63,.35]:[.37,.78,1];
-      const ring=(radius,width,vertical,alpha)=>{
-        const pts=[],N=96;
-        const point=(a,v)=>gl3(vertical?[x,y+Math.cos(a)*v,z+Math.sin(a)*v]:[x+Math.cos(a)*v,y+Math.sin(a)*v,10]);
-        for(let j=0;j<N;j++){if(vertical&&j%8===7)continue;const a=j*2*Math.PI/N,b=(j+1)*2*Math.PI/N,A=point(a,radius-width),B=point(a,radius+width),C=point(b,radius+width),D=point(b,radius-width);pts.push(...A,...B,...C,...A,...C,...D);}
-        gl.bindBuffer(gl.ARRAY_BUFFER,deliveryBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pts),gl.STREAM_DRAW);disableAll();bindAttr(deliveryP,'p',3,12,0);gl.uniform4fv(deliveryP.u.color,[...rgb,alpha]);gl.drawArrays(gl.TRIANGLES,0,pts.length/3);
-      };
-      ring(r,12,false,.6);ring(r,10,true,status==='transferring'?.9:.42);
-      if(status==='transferring'||status==='complete')ring(r*(.8+.15*Math.sin(T*.7)),8,true,.65);
+  // Coastal terrain is actual depth-tested geometry, independent of referee decisions.
+  const coastP=program(`attribute vec3 pos,nrm;uniform mat4 vp;varying vec3 wp,N;void main(){wp=pos;N=nrm;gl_Position=vp*vec4(pos,1.);}`,
+    `varying vec3 wp,N;uniform vec3 cam;uniform vec2 center;uniform float cover,pulse; ${ATMOSPHERE_GLSL}${NOISE}${FOG}
+void main(){
+ vec3 n=normalize(N);float slope=1.-max(0.,n.y),h=wp.y;
+ if(h<0.)discard;
+ float mottled=fbm(wp.xz*.0035),fine=nn(wp.xz*.18);
+ vec3 sand=mix(vec3(.52,.47,.34),vec3(.70,.65,.49),mottled);
+ vec3 grass=mix(vec3(.16,.24,.16),vec3(.37,.40,.25),mottled);
+ vec3 rock=mix(vec3(.28,.29,.27),vec3(.48,.46,.40),mottled);
+ vec3 c=mix(sand,grass,smoothstep(12.,85.,h));
+ c=mix(c,rock,smoothstep(.10,.43,slope)*.85+smoothstep(550.,850.,h)*.15);
+ c*=.77+.23*max(dot(n,sunDirection()),0.)+.06*(fine-.5);
+ float local=exp(-length(wp.xz-center)*.0018)*pulse;
+ c+=vec3(1.,.40,.09)*local*.70;
+ gl_FragColor=vec4(fogged(c,wp,cam,cover),1.);
+}`);
+  let coastBuffers=[];
+  function buildCoasts(){
+    for(const item of coastBuffers)gl.deleteBuffer(item.buf);
+    coastBuffers=(match.delivery?.stations??[]).map((entry,i)=>{
+      const vertices=buildCoastMesh(entry.station,(match.seed+i*0)>>>0);
+      const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+      return {buf,count:vertices.length/6,entry};
+    });
+  }
+  function drawCoasts(f,VP,T,e,cover){
+    if(!coastBuffers.length)return;
+    gl.useProgram(coastP.p);gl.uniformMatrix4fv(coastP.u.vp,false,VP);gl.uniform3fv(coastP.u.cam,e);gl.uniform1f(coastP.u.cover,cover);
+    for(const [i,item] of coastBuffers.entries()){
+      const m=f.delivery?.[i],phase=m?.received??0;
+      const pulse=m?.status==='transferring'?Math.pow(Math.max(0,Math.cos(phase*2.2)),8)*.75:m?.status==='complete'?Math.max(0,1-(T-m.completedAt)/3):0;
+      gl.uniform2fv(coastP.u.center,[item.entry.station[0],-item.entry.station[1]]);
+      gl.uniform1f(coastP.u.pulse,pulse);
+      gl.bindBuffer(gl.ARRAY_BUFFER,item.buf);disableAll();bindAttr(coastP,'pos',3,24,0);bindAttr(coastP,'nrm',3,24,12);gl.drawArrays(gl.TRIANGLES,0,item.count);
     }
-    gl.depthMask(true);gl.disable(gl.BLEND);
+    window.__coastAudit={meshes:coastBuffers.length,triangles:coastBuffers.reduce((a,b)=>a+b.count/3,0)};
   }
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const seaBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, seaBuf); const S = 90000; gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-S, -S, S, -S, S, S, -S, -S, S, S, -S, S]), gl.STATIC_DRAW);
@@ -371,7 +389,7 @@ void main(){
     const c = add(h.p, rotOut(h, u.hit.centre)), Z = [0, 0, 1];
     if(kind==='delivery'&&match.delivery){
       const station=match.delivery.stations.find(x=>x.team===u.team)?.station;
-      if(station){const radius=match.delivery.rules.radius,mid=mul(add(c,station),.5);return {pos:add(mid,[radius*2.8,radius*1.5,radius*.55]),tgt:mid};}
+      if(station){const radius=match.delivery.rules.radius,mid=mul(add(c,station),.5);return {pos:add(mid,[radius*4.8,radius*2.8,radius*2.2]),tgt:mid};}
     }
     if (kind === 'chase') return {pos: add(add(c, mul(f, -R * 2.6)), mul(Z, R * 0.55)), tgt: add(c, mul(f, R * 1.2))};
     if (kind === 'side') return {pos: add(add(c, mul(r, R * 2.4)), mul(Z, R * 0.25)), tgt: c};
@@ -436,7 +454,7 @@ void main(){
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.useProgram(seaP.p); gl.bindBuffer(gl.ARRAY_BUFFER, seaBuf); disableAll(); bindAttr(seaP, 'a', 2, 8, 0);
     gl.uniformMatrix4fv(seaP.u.vp, false, VP); gl.uniform3fv(seaP.u.cam, e); gl.uniform1f(seaP.u.cover, cover); gl.uniform1f(seaP.u.time, T * 0.5 + wallTime * 0.3);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
-    drawDeliveryStations(f,VP,T);
+    drawCoasts(f,VP,T,e,cover);
     // Collect purely visual lights before shading surfaces.
     const glow = [], smoke = [], rings = [], lights = [];
     effectSprites(T, glow, smoke, rings, lights);
@@ -522,14 +540,14 @@ void main(){
     const f = sampleBattle(match, T);
     for (const ti of [0, 1]) {
       const n = nations[ti], us = match.units.filter(u => u.team === n.id), flag = us.find(u => u.role === 'flagship'), fh = f.hulls[flag.index];
-      const mission=f.delivery?.[ti], missionText=mission?'<div class="mission-line">'+({'enroute':'수송 중','transferring':'인계 중','complete':'인계 완료','lost':'수송 불가'}[mission.status])+' · '+(mission.status==='lost'?'—':mission.received>0?Math.round(100*mission.received/mission.required)+'% 인계':Math.round(100*mission.progress)+'% 항로')+' · 인계 '+mission.required.toFixed(1)+'s</div><div class="mission-track"><i style="width:'+Math.round(100*(mission.status==='complete'?1:mission.progress))+'%;background:'+TEAM_COL[ti]+'"></i></div>':'';
+      const mission=f.delivery?.[ti], missionText=mission?'<div class="mission-line">'+({'enroute':'수송 중','transferring':'인계 중','complete':'인계 완료','lost':'임무 불가'}[mission.status])+' · '+(mission.status==='lost'?'—':mission.received>0?Math.round(100*mission.received/mission.required)+'% 목표':Math.round(100*mission.progress)+'% 항로')+' · 목표 '+mission.required.toFixed(1)+'s</div><div class="mission-track"><i style="width:'+Math.round(100*(mission.status==='complete'?1:mission.progress))+'%;background:'+TEAM_COL[ti]+'"></i></div>':'';
       $('t' + ti).innerHTML = `<h2 style="color:${TEAM_COL[ti]}">${escapeName(n.name)}</h2><small>${escapeName(flag.name)} · ${Math.round(100 * fh.hp / flag.hpMax)}%${fh.alive ? '' : ' · 격침'}</small><div class="bar"><i style="width:${100 * fh.hp / flag.hpMax}%;background:${TEAM_COL[ti]}"></i></div><div class="esc">${us.filter(u => u.role !== 'flagship').map(u => `<div class="bar"><i style="width:${100 * f.hulls[u.index].hp / u.hpMax}%;background:${TEAM_COL[ti]}"></i></div>`).join('')}</div>` + missionText;
     }
     $('clock').textContent = mmss(T) + ' / ' + mmss(match.frames.at(-1).t);
-    const v = match.verdict; $('verdict').textContent = T >= v.t - 0.05 ? (v.winner ? nations.find(n => n.id === v.winner).name + ' 승리 · ' : '무승부 · ') + ({'flagship destroyed': '기함 격침', 'mutual destruction': '동시 격침', 'timeout: flagship integrity': '판정승 (기함 잔존율)', 'timeout: fleet integrity': '판정승 (함대 잔존율)', 'timeout: draw': '시간 종료','delivery complete':'수송 인계 완료','delivery simultaneous':'동시 인계','delivery unavailable':'양측 수송 불가','delivery timeout':'목표 미달성'}[v.reason] ?? v.reason) : '';
+    const v = match.verdict; $('verdict').textContent = T >= v.t - 0.05 ? (v.winner ? nations.find(n => n.id === v.winner).name + ' 승리 · ' : '무승부 · ') + ({'flagship destroyed': '기함 격침', 'mutual destruction': '동시 격침', 'timeout: flagship integrity': '판정승 (기함 잔존율)', 'timeout: fleet integrity': '판정승 (함대 잔존율)', 'timeout: draw': '시간 종료','delivery complete':'목표 달성','delivery simultaneous':'양측 목표 달성','delivery unavailable':'양측 임무 불가','delivery timeout':'목표 미달성'}[v.reason] ?? v.reason) : '';
     if (Math.abs(T - lastFeedT) > 30) { $('feed').innerHTML = ''; lastFeedT = T; }
     for (const e of match.events) if (e.t > lastFeedT && e.t <= T && /destroyed|weapon disabled|propulsion damaged|bridge damaged|collision|contact$|verdict|delivery (transferring|complete|lost)/.test(e.type)) {
-      const KO = {destroyed: '격추', 'weapon disabled': '포좌 파손', 'propulsion damaged': '추진부 손상', 'bridge damaged': '함교 손상', collision: '충돌', contact: '적 포착', verdict: '판정','delivery transferring':'수송 인계 개시','delivery complete':'수송 완료','delivery lost':'수송 불가'};
+      const KO = {destroyed: '격추', 'weapon disabled': '포좌 파손', 'propulsion damaged': '추진부 손상', 'bridge damaged': '함교 손상', collision: '충돌', contact: '적 포착', verdict: '판정','delivery transferring':'모의 포격 연출 시작','delivery complete':'목표 달성','delivery lost':'임무 불가'};
       const u = match.units.find(x => x.id === e.hull), d = document.createElement('div');
       d.style.borderColor = u ? TEAM_COL[teamIdx(u.team)] : '#fff'; d.textContent = `${mmss(e.t)} ${u ? u.name : ''} ${KO[e.type] ?? e.type}${e.weapon ? ' (' + e.weapon + ')' : ''}${e.by ? ' ← ' + (match.units.find(x => x.id === e.by)?.name ?? e.by) : ''}`;
       $('feed').appendChild(d); while ($('feed').children.length > 6) $('feed').firstChild.remove();
@@ -566,7 +584,7 @@ void main(){
       const selectedNations=pair.map(e=>e.nation);
       const next=simulateBattle(selectedNations,{seed,swap,delivery:params.get('mode')!=='legacy'});
       nations=selectedNations;match=next;
-      buildShips();buildClouds();
+      buildShips();buildClouds();buildCoasts();
       activePair=pair;T=0;lastFeedT=0;playing=true;$('play').textContent='⏸';$('feed').replaceChildren();
       for(const el of labelEls.values())el.remove();labelEls.clear();
       cam.lastSeg=-1;cam.focus=0;cam.cut=true;cam.fly=null;
@@ -576,7 +594,7 @@ void main(){
     } catch(error) {
       console.error('League start failed:',error);
       ({match,nations,activePair,T,playing}=previous);
-      if(match){try{buildShips();buildClouds();window.__battleReady=true;}catch{match=null;window.__match=null;}}
+      if(match){try{buildShips();buildClouds();buildCoasts();window.__battleReady=true;}catch{match=null;window.__match=null;}}
       alert('경기 시작 실패: '+error.message);return false;
     } finally {busy=false;$('rerun').disabled=false;$('league-open').disabled=false;$('loading').style.display='none';}
   }
