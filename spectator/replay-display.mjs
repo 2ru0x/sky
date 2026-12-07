@@ -19,8 +19,8 @@ export function replayMissionDisplay(m){
  const ratio=x=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));
  const progress=ratio(m.progress),completion=ratio(m.required>0?m.received/m.required:0);
  const taskLabels={register:'등록',inspect:'검수',confirm:'확인'};
- const tasks=(m.service?.tasks??[]).filter(t=>Object.hasOwn(taskLabels,t.id)).map(t=>({id:t.id,label:taskLabels[t.id],state:m.status==='lost'&&t.state!=='complete'?'unavailable':t.state,progress:ratio(t.required>0?t.elapsed/t.required:0),...(t.module?{module:{state:m.status==='lost'?'unavailable':t.module.state,charge:t.module.charge,cooldown:t.module.cooldown}}:{})}));
- return {status:m.status,label,progress,completion,tasks,shown:m.status==='complete'?1:m.status==='transferring'?completion:progress,kind:m.status==='transferring'||m.status==='complete'?'objective':'route'};
+ const tasks=(m.service?.tasks??[]).filter(t=>Object.hasOwn(taskLabels,t.id)).map(t=>({id:t.id,label:taskLabels[t.id],state:m.status==='lost'&&t.state!=='complete'?'unavailable':t.state,progress:ratio(t.required>0?t.elapsed/t.required:0),...(t.module?{module:{state:m.status==='lost'&&t.state!=='complete'?'unavailable':t.module.state,charge:t.module.charge,cooldown:t.module.cooldown}}:{})}));
+ return {status:m.status,label,progress,completion,tasks,shown:m.status==='complete'?1:m.status==='transferring'||(m.status==='lost'&&m.service)?completion:progress,kind:m.status==='transferring'||m.status==='complete'||(m.status==='lost'&&m.service)?'objective':'route'};
 }
 export function replayVisualReceipt({time,seed,ruleset,viewport,camera,animatedParts,drawSamples}){
  return {schema:'sky-replay-visual/1',time,seed,ruleset,viewport:{...viewport},camera:{mode:camera.mode,position:camera.position.slice(),lookAt:camera.lookAt.slice()},animatedParts,timing:reviewRenderStats(drawSamples),timingScope:'CPU wall time for scene draw; not GPU frame time',visualApproval:'not evaluated'};
