@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>IRON SKY · 교전</title>
+<title>IRON SKY · 수송 임무</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#0d1114;color:#e4eaec;font:13px/1.35 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -44,6 +44,7 @@ body:not(.ui-minimal) #ui-toggle{top:auto;bottom:calc(max(10px,env(safe-area-ins
 #league-status{min-height:28px;white-space:pre-wrap;overflow-wrap:anywhere;color:#9bb8c8;margin:12px 0}
 #league-status[data-error=true]{color:#ffb4a6}#league-start{background:#dfe9ed;color:#152128;font-weight:650}#league-start:disabled{opacity:.38}
 @media(max-width:420px){#league-dialog{padding:16px}.league-actions{flex-wrap:wrap}}
+.mission-line{margin-top:6px;color:#d8e6e9;font-size:11px;font-weight:550;letter-spacing:.01em}.mission-track{height:3px;border-radius:2px;background:#ffffff20;overflow:hidden;margin-top:3px}.mission-track i{display:block;height:100%}
 </style>
 </head>
 <body>
@@ -74,7 +75,7 @@ body:not(.ui-minimal) #ui-toggle{top:auto;bottom:calc(max(10px,env(safe-area-ins
   <div id="league-status" role="status" aria-live="polite"></div>
   <div class="league-actions"><button id="league-export" type="button">경기 피드백 JSON</button><button id="league-start" type="button">선택한 국가로 시작</button></div>
 </dialog>
-<div id="loading">교전 시뮬레이션 중…</div>
+<div id="loading">임무 시뮬레이션 중…</div>
 <script type="module" src="./battle3d.mjs"></script>
 </body>
 </html>
