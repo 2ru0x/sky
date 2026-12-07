@@ -1,4 +1,4 @@
-import {buildCoastMesh} from './coast.mjs';
+import {buildCoastMesh,coastHeight} from './coast.mjs';
 // SKY-BAT real-time 3D spectator. Presentation only: everything drawn here is derived from the
 // deterministic replay (frames, shot table, events) produced by engine/battle.mjs. Nothing feeds back.
 // World frame of the replay: x/y horizontal, z up (metres). GL frame here: x, y up, -z = world y.
@@ -196,7 +196,7 @@ void main(){
   function buildCoasts(){
     for(const item of coastBuffers)gl.deleteBuffer(item.buf);
     coastBuffers=(match.delivery?.stations??[]).map((entry,i)=>{
-      const vertices=buildCoastMesh(entry.station,(match.seed+i*0)>>>0);
+      const vertices=buildCoastMesh(entry.station,match.seed>>>0);
       const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
       return {buf,count:vertices.length/6,entry};
     });
@@ -212,6 +212,27 @@ void main(){
       gl.bindBuffer(gl.ARRAY_BUFFER,item.buf);disableAll();bindAttr(coastP,'pos',3,24,0);bindAttr(coastP,'nrm',3,24,12);gl.drawArrays(gl.TRIANGLES,0,item.count);
     }
     window.__coastAudit={meshes:coastBuffers.length,triangles:coastBuffers.reduce((a,b)=>a+b.count/3,0)};
+  }
+  // Stylized, nonphysical ground-event feedback on uninhabited fictional scenery.
+  // The renderer does not infer weapon trajectories, targeting or damage.
+  function coastEventFX(f,T,glow,smoke,lights){
+    if(!match.delivery)return;
+    for(const [i,entry] of match.delivery.stations.entries()){
+      const m=f.delivery?.[i];if(!m||m.received<=0)continue;
+      const recent=m.status==='transferring'||(m.status==='complete'&&T-m.completedAt<6);
+      if(!recent)continue;
+      const phase=m.status==='complete'?T-m.completedAt:m.received%3;
+      const [x,y]=entry.station,z=coastHeight(0,0,match.seed>>>0);
+      const pos=[x,y,z+25],fade=Math.max(0,1-phase/3);
+      if(fade>0){
+        glow.push({p:pos,size:220+phase*80,col:[1,.65,.24,fade*.9],kind:0});
+        lights.push({p:pos,radius:900,color:[1,.48,.18],strength:fade*.65});
+      }
+      for(let k=0;k<6;k++){
+        const a=k*2.39996,spread=50+phase*42;
+        smoke.push({p:[x+Math.cos(a)*spread,y+Math.sin(a)*spread,z+65+phase*95+k*16],size:85+phase*37,col:[.46,.42,.35,Math.max(0,.42-phase*.045)],kind:2,seed:(i*37+k*19)%997});
+      }
+    }
   }
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const seaBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, seaBuf); const S = 90000; gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-S, -S, S, -S, S, S, -S, -S, S, S, -S, S]), gl.STATIC_DRAW);
@@ -458,6 +479,7 @@ void main(){
     // Collect purely visual lights before shading surfaces.
     const glow = [], smoke = [], rings = [], lights = [];
     effectSprites(T, glow, smoke, rings, lights);
+    coastEventFX(f,T,glow,smoke,lights);
     function uploadLights(p, origin) {
       const selected = lights.map(l=>({l,score:l.strength/(1+Math.pow(len(sub(l.p,origin))/Math.max(l.radius,1),2)*6)})).sort((a,b)=>b.score-a.score).slice(0,3);
       const positions=new Float32Array(12),colors=new Float32Array(12);
