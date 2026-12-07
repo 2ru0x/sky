@@ -141,3 +141,8 @@ Added dimensionless hull bay limits and finite maintenance supplies, included in
 ## SKY-VFX / T2 — dynamic light and layered volume approximation
 - WebGL1 spectator: animated domain-warped flame, density/optical-depth smoke, directional normal approximation, local warm light scattering and diffuse/specular response on authored surfaces, smooth additive halo and view-depth alpha sorting. Bounded three-light uniforms per surface, cached repeated historical samples. Existing replay, roster, geometry, 2D fallback and referee unchanged.
 - Browser regression exercises the new shaders and records an event screenshot when the fixture contains a destruction event. No visual quality or real-device performance claim before CI and inspection. No true volumetric solver or multi-pass bloom; see docs/VFX-STANDARD.md.
+
+
+## SKY-OPEN / T1 — provider-neutral exchange
+- Added docs/OPEN-LEAGUE.md; defines common request, strict data-only ZIP envelope, independent nation/model identity, host-owned admission and hash-addressed registration. Profile 2 initially selected for compatibility; profile 3 supported by the contract.
+- Local delivery includes input ZIP, return template ZIP and Python host CLI. Envelope tests passed for valid input, unexpected entry, traversal, duplicate entry/key, ID/profile mismatch, invalid UTF-8 and refusal to register without SDK validation. No full SDK or browser integration tested. Host CLI is delivered separately, not yet committed; current referee, manifests and spectator are unchanged.
