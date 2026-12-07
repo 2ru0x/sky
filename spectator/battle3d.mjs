@@ -174,6 +174,27 @@ void main(){
   const lineP = program(`attribute vec3 p;attribute vec4 col;attribute float side;uniform mat4 vp;varying vec4 vc;varying float s;void main(){vc=col;s=side;gl_Position=vp*vec4(p,1.);}`,
     `varying vec4 vc;varying float s;void main(){float g=1.-abs(s);gl_FragColor=vec4(vc.rgb*vc.a*g*g,1.);}`);
 
+  // World-space destination indicator, not a physical target.
+  const deliveryP=program('attribute vec3 p;uniform mat4 vp;void main(){gl_Position=vp*vec4(p,1.);}','uniform vec4 color;void main(){gl_FragColor=color;}');
+  const deliveryBuf=gl.createBuffer();
+  function drawDeliveryStations(f,VP,T){
+    if(!match.delivery)return;
+    gl.useProgram(deliveryP.p);gl.uniformMatrix4fv(deliveryP.u.vp,false,VP);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    for(const [i,entry] of match.delivery.stations.entries()){
+      const [x,y,z]=entry.station,r=match.delivery.rules.radius,status=f.delivery?.[i]?.status;
+      const rgb=status==='complete'?[.58,1,.72]:i?[1,.63,.35]:[.37,.78,1];
+      const ring=(radius,width,vertical,alpha)=>{
+        const pts=[],N=96;
+        const point=(a,v)=>gl3(vertical?[x,y+Math.cos(a)*v,z+Math.sin(a)*v]:[x+Math.cos(a)*v,y+Math.sin(a)*v,10]);
+        for(let j=0;j<N;j++){if(vertical&&j%8===7)continue;const a=j*2*Math.PI/N,b=(j+1)*2*Math.PI/N,A=point(a,radius-width),B=point(a,radius+width),C=point(b,radius+width),D=point(b,radius-width);pts.push(...A,...B,...C,...A,...C,...D);}
+        gl.bindBuffer(gl.ARRAY_BUFFER,deliveryBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pts),gl.STREAM_DRAW);disableAll();bindAttr(deliveryP,'p',3,12,0);gl.uniform4fv(deliveryP.u.color,[...rgb,alpha]);gl.drawArrays(gl.TRIANGLES,0,pts.length/3);
+      };
+      ring(r,12,false,.6);ring(r,10,true,status==='transferring'?.9:.42);
+      if(status==='transferring'||status==='complete')ring(r*(.8+.15*Math.sin(T*.7)),8,true,.65);
+    }
+    gl.depthMask(true);gl.disable(gl.BLEND);
+  }
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const seaBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, seaBuf); const S = 90000; gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-S, -S, S, -S, S, S, -S, -S, S, S, -S, S]), gl.STATIC_DRAW);
   const dynBuf = gl.createBuffer();
@@ -188,13 +209,12 @@ void main(){
   function upload(arr) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return {b, n: arr.length / 6}; }
   function jointMatrix(rig, id, aim, memo) {   // joint frame -> visual frame (3x3 + t), same order as poseVisual
     if (memo.has(id)) return memo.get(id);
-    const j = rig.joints.find(x => x.id === id); let R = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    const j = rig.joints.find(x => x.id === id); let R = [1, 0, 0, 0, 1, 0, 0, 0, 1], t=[0,0,0];
     for (const m of j.motions) {
-      if (m.type !== 'rotate') continue;
       const val = m.channel === 'aim' ? clamp(aim?.[j.id] ?? 0, Math.min(...m.range), Math.max(...m.range)) : m.range[0] + (m.range[1] - m.range[0]) * (m.channel === 'flap' || m.channel === 'door' ? 0 : 0);
-      R = m3(rotAxis(m.axis, val), R);
+      if(m.type==='rotate'){const Q=rotAxis(m.axis,val);R=m3(Q,R);t=ap3(Q,t);}else t=add(t,mul(m.axis,val));
     }
-    let t = j.pivot.slice();
+    t=add(t,j.pivot);
     if (j.parent !== null) { const P = jointMatrix(rig, j.parent, aim, memo); R = m3(P.R, R); t = add(ap3(P.R, t), P.t); }
     const out = {R, t}; memo.set(id, out); return out;
   }
@@ -204,11 +224,15 @@ void main(){
       const hull = hullOf(u), sc = hull.scale ?? 1, fw = hull.forward ?? '+x', vis = hull.visual;
       const groups = [];
       // static geometry: posed at rest (course phase) in the authored frame; the model matrix applies forward + scale
-      const byMat = new Map();
-      for (const p of poseVisual(vis, {phase: 'course'})) { if (p.joint) continue; const L = byMat.get(p.material) ?? []; for (const t of p.triangles) L.push(t.map(i => p.vertices[i])); byMat.set(p.material, L); }
+      const byMat = new Map(), localParts=new Map();
+      for(const p of vis.parts){
+        const parent=localParts.get(p.parent),joint=p.joint??parent?.joint??null;
+        const local=v=>{const q=p.binding?ap3(rotAxis(p.binding.axis,p.binding.range[0]),v):v;const translated=add(q,p.pivot);return parent?.joint?parent.transform(translated):translated;};
+        localParts.set(p.id,{joint,transform:local});
+      }
+      for (const p of poseVisual(vis, {phase: 'course'})) { if (localParts.get(p.id).joint) continue; const L = byMat.get(p.material) ?? []; for (const t of p.triangles) L.push(t.map(i => p.vertices[i])); byMat.set(p.material, L); }
       for (const [mat, tris] of byMat) groups.push({mat, joint: null, buf: upload(faceArrays(tris))});
-      // articulated geometry: joint-local, transformed per frame from the replay's mount angles
-      for (const p of vis.parts) if (p.joint) { const tris = p.triangles.map(t => t.map(i => add(p.vertices[i], p.pivot))); groups.push({mat: p.material, joint: p.joint, buf: upload(faceArrays(tris))}); }
+      for(const p of vis.parts){const a=localParts.get(p.id);if(!a.joint)continue;const tris=p.triangles.map(t=>t.map(i=>a.transform(p.vertices[i])));groups.push({mat:p.material,joint:a.joint,buf:upload(faceArrays(tris))});}
       const hb = toHullFrameMatrix(fw, sc);
       return {u, hull, groups, hb, radius: Math.max(...u.hit.semi), texScale: 0.42 / sc};
     });
@@ -328,6 +352,8 @@ void main(){
   function basis(h) { const f = rotOut(h, [1, 0, 0]), r = rotOut(h, [0, -1, 0]), u = rotOut(h, [0, 0, 1]); return {f, r, u}; }
   function directorShot(T) {
     const seg = Math.floor(T / 9), fx = fxIndex(match);
+    const de=[...match.events].reverse().find(e=>e.t<=T&&e.t>T-7&&/^delivery (transferring|complete)$/.test(e.type));
+    if(de){const focus=match.units.findIndex(u=>u.team===de.team&&u.role==='flagship');if(focus>=0)return {seg:'delivery'+de.t,focus,kind:'side'};}
     // dramatic override: most recent kill / mount loss / collision within 7 s
     const ev = [...match.events].reverse().find(e => e.t <= T && e.t > T - 7 && /destroyed|weapon disabled|collision/.test(e.type));
     let focus, kind;
@@ -406,6 +432,7 @@ void main(){
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.useProgram(seaP.p); gl.bindBuffer(gl.ARRAY_BUFFER, seaBuf); disableAll(); bindAttr(seaP, 'a', 2, 8, 0);
     gl.uniformMatrix4fv(seaP.u.vp, false, VP); gl.uniform3fv(seaP.u.cam, e); gl.uniform1f(seaP.u.cover, cover); gl.uniform1f(seaP.u.time, T * 0.5 + wallTime * 0.3);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+    drawDeliveryStations(f,VP,T);
     // Collect purely visual lights before shading surfaces.
     const glow = [], smoke = [], rings = [], lights = [];
     effectSprites(T, glow, smoke, rings, lights);
@@ -491,13 +518,14 @@ void main(){
     const f = sampleBattle(match, T);
     for (const ti of [0, 1]) {
       const n = nations[ti], us = match.units.filter(u => u.team === n.id), flag = us.find(u => u.role === 'flagship'), fh = f.hulls[flag.index];
-      $('t' + ti).innerHTML = `<h2 style="color:${TEAM_COL[ti]}">${escapeName(n.name)}</h2><small>${escapeName(flag.name)} · ${Math.round(100 * fh.hp / flag.hpMax)}%${fh.alive ? '' : ' · 격침'}</small><div class="bar"><i style="width:${100 * fh.hp / flag.hpMax}%;background:${TEAM_COL[ti]}"></i></div><div class="esc">${us.filter(u => u.role !== 'flagship').map(u => `<div class="bar"><i style="width:${100 * f.hulls[u.index].hp / u.hpMax}%;background:${TEAM_COL[ti]}"></i></div>`).join('')}</div>`;
+      const mission=f.delivery?.[ti], missionText=mission?'<div class="mission-line">'+({'enroute':'수송 중','transferring':'인계 중','complete':'인계 완료','lost':'수송 불가'}[mission.status])+' · '+(mission.status==='lost'?'—':mission.received>0?Math.round(100*mission.received/mission.required)+'% 인계':Math.round(100*mission.progress)+'% 항로')+' · G'+mission.grade+'</div><div class="mission-track"><i style="width:'+Math.round(100*(mission.status==='complete'?1:mission.progress))+'%;background:'+TEAM_COL[ti]+'"></i></div>':'';
+      $('t' + ti).innerHTML = `<h2 style="color:${TEAM_COL[ti]}">${escapeName(n.name)}</h2><small>${escapeName(flag.name)} · ${Math.round(100 * fh.hp / flag.hpMax)}%${fh.alive ? '' : ' · 격침'}</small><div class="bar"><i style="width:${100 * fh.hp / flag.hpMax}%;background:${TEAM_COL[ti]}"></i></div><div class="esc">${us.filter(u => u.role !== 'flagship').map(u => `<div class="bar"><i style="width:${100 * f.hulls[u.index].hp / u.hpMax}%;background:${TEAM_COL[ti]}"></i></div>`).join('')}</div>` + missionText;
     }
     $('clock').textContent = mmss(T) + ' / ' + mmss(match.frames.at(-1).t);
-    const v = match.verdict; $('verdict').textContent = T >= v.t - 0.05 ? (v.winner ? nations.find(n => n.id === v.winner).name + ' 승리 · ' : '무승부 · ') + ({'flagship destroyed': '기함 격침', 'mutual destruction': '동시 격침', 'timeout: flagship integrity': '판정승 (기함 잔존율)', 'timeout: fleet integrity': '판정승 (함대 잔존율)', 'timeout: draw': '시간 종료'}[v.reason] ?? v.reason) : '';
+    const v = match.verdict; $('verdict').textContent = T >= v.t - 0.05 ? (v.winner ? nations.find(n => n.id === v.winner).name + ' 승리 · ' : '무승부 · ') + ({'flagship destroyed': '기함 격침', 'mutual destruction': '동시 격침', 'timeout: flagship integrity': '판정승 (기함 잔존율)', 'timeout: fleet integrity': '판정승 (함대 잔존율)', 'timeout: draw': '시간 종료','delivery complete':'수송 인계 완료','delivery simultaneous':'동시 인계','delivery unavailable':'양측 수송 불가','delivery timeout':'목표 미달성'}[v.reason] ?? v.reason) : '';
     if (Math.abs(T - lastFeedT) > 30) { $('feed').innerHTML = ''; lastFeedT = T; }
-    for (const e of match.events) if (e.t > lastFeedT && e.t <= T && /destroyed|weapon disabled|propulsion damaged|bridge damaged|collision|contact$|verdict/.test(e.type)) {
-      const KO = {destroyed: '격추', 'weapon disabled': '포좌 파손', 'propulsion damaged': '추진부 손상', 'bridge damaged': '함교 손상', collision: '충돌', contact: '적 포착', verdict: '판정'};
+    for (const e of match.events) if (e.t > lastFeedT && e.t <= T && /destroyed|weapon disabled|propulsion damaged|bridge damaged|collision|contact$|verdict|delivery (transferring|complete|lost)/.test(e.type)) {
+      const KO = {destroyed: '격추', 'weapon disabled': '포좌 파손', 'propulsion damaged': '추진부 손상', 'bridge damaged': '함교 손상', collision: '충돌', contact: '적 포착', verdict: '판정','delivery transferring':'수송 인계 개시','delivery complete':'수송 완료','delivery lost':'수송 불가'};
       const u = match.units.find(x => x.id === e.hull), d = document.createElement('div');
       d.style.borderColor = u ? TEAM_COL[teamIdx(u.team)] : '#fff'; d.textContent = `${mmss(e.t)} ${u ? u.name : ''} ${KO[e.type] ?? e.type}${e.weapon ? ' (' + e.weapon + ')' : ''}${e.by ? ' ← ' + (match.units.find(x => x.id === e.by)?.name ?? e.by) : ''}`;
       $('feed').appendChild(d); while ($('feed').children.length > 6) $('feed').firstChild.remove();
@@ -532,7 +560,7 @@ void main(){
     await new Promise(resolve=>setTimeout(resolve,30));
     try {
       const selectedNations=pair.map(e=>e.nation);
-      const next=simulateBattle(selectedNations,{seed,swap});
+      const next=simulateBattle(selectedNations,{seed,swap,delivery:params.get('mode')!=='legacy'});
       nations=selectedNations;match=next;
       buildShips();buildClouds();
       activePair=pair;T=0;lastFeedT=0;playing=true;$('play').textContent='⏸';$('feed').replaceChildren();
@@ -551,13 +579,13 @@ void main(){
   const registry=typeof LEAGUE_REGISTRY!=='undefined'?LEAGUE_REGISTRY:await (async()=>{try{const r=await fetch('../dist/league-registry.json');return r.ok?await r.json():{entries:[],rejected:[]};}catch{return {entries:[],rejected:[]};}})();
   const league=await createLeague({defaults,expand:expandedSpectatorRoster,parseNation,registry,
     admit:n=>{validateNation(n);for(const h of n.hulls)checkSizeClass(h);},
-    start:run,report:()=>match&&activePair?{schema:'sky-feedback/1',participants:activePair.map(e=>({key:e.key,nation_id:e.nation.id,nation_name:e.nation.name,agent:e.agent,profile:e.profile,challenge:e.challenge,source:e.source,nation_sha256:e.nation_sha256??null})),seed:match.seed,swap:match.swap,ruleset:match.ruleset,verdict:match.verdict}:null});
+    start:run,report:()=>match&&activePair?{schema:'sky-feedback/1',participants:activePair.map(e=>({key:e.key,nation_id:e.nation.id,nation_name:e.nation.name,agent:e.agent,profile:e.profile,challenge:e.challenge,source:e.source,nation_sha256:e.nation_sha256??null})),seed:match.seed,swap:match.swap,ruleset:match.ruleset,verdict:match.verdict,delivery:match.delivery??null}:null});
   activePair=league.initial;
   $('seed').value = params.get('seed') ?? 1729; $('swap').checked = params.get('swap') === '1';
   $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '⏸' : '▶'; };
   $('speed').onchange = e => { speed = Number(e.target.value); };
   $('time').oninput = e => { T = clamp(Number(e.target.value), 0, match.frames.at(-1).t); cam.cut = true; };
-  $('next').onclick = () => { const e = match.events.find(x => x.t > T + 0.5 && /destroyed|weapon disabled|collision|damage 50%|damage 25%/.test(x.type)); if (e) { T = Math.max(0, e.t - 3); cam.cut = true; } };
+  $('next').onclick = () => { const e = match.events.find(x => x.t > T + 0.5 && /destroyed|weapon disabled|collision|damage 50%|damage 25%|delivery (transferring|complete|lost)/.test(x.type)); if (e) { T = Math.max(0, e.t - 3); cam.cut = true; } };
   $('cam').onchange = e => { cam.mode = e.target.value; cam.cut = true; };
   $('focus').onchange = e => { cam.focus = Number(e.target.value); if (cam.mode === 'director') { cam.mode = 'chase'; $('cam').value = 'chase'; } cam.cut = true; };
   $('rerun').onclick = () => run();
