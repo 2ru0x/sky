@@ -1,3 +1,4 @@
+import {newServiceProtocol,advanceServiceProtocol,serviceProtocolSnapshot} from './service-protocol.mjs';
 // SKY-DELIVERY 1.1: a fictional destination display contest.
 // Stations are neutral virtual check-in points, not physical targets.
 // No weapon, detection, combat decision, or real flight model is defined here.
@@ -15,14 +16,14 @@ export function deliveryEnvelopeIndex(semi){
 export function deliveryGrade(semi){
   return deliveryClamp(1+Math.floor(deliveryEnvelopeIndex(semi)*3),1,3);
 }
-export function newDeliveryMission(flags,{swap=false}={}){
+export function newDeliveryMission(flags,{swap=false,protocol=false}={}){
   return flags.map((flag,i)=>{
     const dir=(swap?1-i:i)===0?1:-1;
     const station=[dir*DELIVERY_RULES.stationX,dir*DELIVERY_RULES.stationY,DELIVERY_RULES.stationZ];
     const grade=deliveryGrade(flag.hv.semi);
     return {team:flag.team,station,grade,required:deliveryRound(DELIVERY_RULES.baseTransfer-12*deliveryEnvelopeIndex(flag.hv.semi)),
       startDistance:deliveryDistance(flag.s.pos,station),distance:deliveryDistance(flag.s.pos,station),
-      received:0,status:'enroute',completedAt:null};
+      received:0,status:'enroute',completedAt:null,...(protocol?{service:newServiceProtocol(deliveryRound(DELIVERY_RULES.baseTransfer-12*deliveryEnvelopeIndex(flag.hv.semi)))}:{})};
   });
 }
 export function deliveryCourse(mission,flag){
@@ -33,7 +34,7 @@ export function deliveryCourse(mission,flag){
 export function deliverySnapshot(missions){
   return missions.map(m=>({team:m.team,distance:deliveryRound(m.distance),
     progress:deliveryRound(deliveryClamp(1-m.distance/m.startDistance,0,1)),
-    received:deliveryRound(m.received),required:m.required,status:m.status,completedAt:m.completedAt,grade:m.grade}));
+    received:deliveryRound(m.received),required:m.required,status:m.status,completedAt:m.completedAt,grade:m.grade,...(m.service?{service:serviceProtocolSnapshot(m.service)}:{})}));
 }
 export function stepDeliveryMission(missions,flags,{t,dt,timeout=false,onEvent=()=>{}}){
   for(let i=0;i<missions.length;i++){
@@ -41,6 +42,14 @@ export function stepDeliveryMission(missions,flags,{t,dt,timeout=false,onEvent=(
     m.distance=deliveryDistance(f.s.pos,m.station);
     if(m.status==='complete'||m.status==='lost')continue;
     if(!f.alive)m.status='lost';
+    else if(m.service){
+      const present=m.distance<=DELIVERY_RULES.radius;
+      const changes=advanceServiceProtocol(m.service,{present,dt});
+      m.received=m.service.tasks.reduce((n,task)=>n+task.elapsed,0);
+      m.status=m.service.state==='complete'?'complete':present?'transferring':'enroute';
+      if(m.status==='complete'){m.received=m.required;m.completedAt=deliveryRound(t);}
+      for(const change of changes)onEvent('service '+change,f);
+    }
     else if(m.distance<=DELIVERY_RULES.radius){
       m.received=Math.min(m.required,m.received+dt);
       m.status=m.received+1e-8>=m.required?'complete':'transferring';
