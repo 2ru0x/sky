@@ -2,7 +2,9 @@
 // deterministic replay (frames, shot table, events) produced by engine/battle.mjs. Nothing feeds back.
 // World frame of the replay: x/y horizontal, z up (metres). GL frame here: x, y up, -z = world y.
 import {simulateBattle, sampleBattle, shotPosition, aimState, BATTLE} from '../engine/battle.mjs';
-import {parseNation} from '../sdk/validate.mjs';
+import {parseNation, validateNation} from '../sdk/validate.mjs';
+import {checkSizeClass} from '../engine/battle.mjs';
+import {createLeague} from './league.mjs';
 import {expandedSpectatorRoster} from './roster.mjs';
 import {poseVisual} from '../sdk/visual.mjs';
 import {toHullFrame} from '../engine/arms.mjs';
@@ -41,7 +43,9 @@ import {fxIndex, fxWreck} from './effects.mjs';
 
   // ------------------------------------------------------------------ data
   const params = new URLSearchParams(location.search);
-  const nations = (typeof EMBEDDED !== 'undefined' ? EMBEDDED : await Promise.all(['arken', 'fronsen'].map(async id => parseNation(await (await fetch('../nations/' + id + '/nation.json')).text())))).map(expandedSpectatorRoster);
+  const defaults = typeof EMBEDDED !== 'undefined' ? EMBEDDED : await Promise.all(['arken', 'fronsen'].map(async id => {const response=await fetch('../nations/' + id + '/nation.json');if(!response.ok)throw Error('Cannot load registered nation');return parseNation(await response.text());}));
+  let nations=[], activePair=null, busy=false;
+  const escapeName = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let match, T = 0, playing = true, speed = 8;
   const hullOf = u => nations.find(n => n.id === u.team).hulls.find(h => h.id === u.id);
   const teamIdx = id => nations.findIndex(n => n.id === id);
@@ -476,7 +480,7 @@ void main(){
       const ti = teamIdx(u.team), spotted = f.contacts ? f.contacts[1 - ti]?.includes(u.index) ?? true : true;
       el.classList.toggle('ghost', !spotted && h.alive);
       el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.color = TEAM_COL[ti]; el.style.display = '';
-      el.innerHTML = `${u.name}${h.alive ? (spotted ? '' : ' <em>미탐지</em>') : ' <em>격추</em>'}<div class="bar"><i style="width:${100 * Math.max(0, h.hp) / u.hpMax}%;background:${TEAM_COL[ti]}"></i></div>`;
+      el.innerHTML = `${escapeName(u.name)}${h.alive ? (spotted ? '' : ' <em>미탐지</em>') : ' <em>격추</em>'}<div class="bar"><i style="width:${100 * Math.max(0, h.hp) / u.hpMax}%;background:${TEAM_COL[ti]}"></i></div>`;
       seen.add(u.index);
     }
     for (const [k, el] of labelEls) if (!seen.has(k)) el.style.display = 'none';
@@ -487,7 +491,7 @@ void main(){
     const f = sampleBattle(match, T);
     for (const ti of [0, 1]) {
       const n = nations[ti], us = match.units.filter(u => u.team === n.id), flag = us.find(u => u.role === 'flagship'), fh = f.hulls[flag.index];
-      $('t' + ti).innerHTML = `<h2 style="color:${TEAM_COL[ti]}">${n.name}</h2><small>${flag.name} · ${Math.round(100 * fh.hp / flag.hpMax)}%${fh.alive ? '' : ' · 격침'}</small><div class="bar"><i style="width:${100 * fh.hp / flag.hpMax}%;background:${TEAM_COL[ti]}"></i></div><div class="esc">${us.filter(u => u.role !== 'flagship').map(u => `<div class="bar"><i style="width:${100 * f.hulls[u.index].hp / u.hpMax}%;background:${TEAM_COL[ti]}"></i></div>`).join('')}</div>`;
+      $('t' + ti).innerHTML = `<h2 style="color:${TEAM_COL[ti]}">${escapeName(n.name)}</h2><small>${escapeName(flag.name)} · ${Math.round(100 * fh.hp / flag.hpMax)}%${fh.alive ? '' : ' · 격침'}</small><div class="bar"><i style="width:${100 * fh.hp / flag.hpMax}%;background:${TEAM_COL[ti]}"></i></div><div class="esc">${us.filter(u => u.role !== 'flagship').map(u => `<div class="bar"><i style="width:${100 * f.hulls[u.index].hp / u.hpMax}%;background:${TEAM_COL[ti]}"></i></div>`).join('')}</div>`;
     }
     $('clock').textContent = mmss(T) + ' / ' + mmss(match.frames.at(-1).t);
     const v = match.verdict; $('verdict').textContent = T >= v.t - 0.05 ? (v.winner ? nations.find(n => n.id === v.winner).name + ' 승리 · ' : '무승부 · ') + ({'flagship destroyed': '기함 격침', 'mutual destruction': '동시 격침', 'timeout: flagship integrity': '판정승 (기함 잔존율)', 'timeout: fleet integrity': '판정승 (함대 잔존율)', 'timeout: draw': '시간 종료'}[v.reason] ?? v.reason) : '';
@@ -513,22 +517,41 @@ void main(){
   }
   $('ui-toggle').onclick = () => setMinimalUI(!minimalUI);
   document.addEventListener('keydown', e => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.matches?.('input,select,textarea,[contenteditable]')) return;
+    if ($('league-dialog').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.matches?.('input,select,textarea,[contenteditable]')) return;
     if (e.key.toLowerCase() === 'h') setMinimalUI(!minimalUI);
     else if (e.key === 'Escape' && minimalUI) setMinimalUI(false);
   });
   setMinimalUI(params.get('ui') === '0');
-  function run() {
-    $('loading').style.display = 'grid';
-    setTimeout(() => {
-      const seed = Number($('seed').value) >>> 0, swap = $('swap').checked;
-      match = simulateBattle(nations, {seed, swap}); window.__match = match;
-      buildShips(); buildClouds(); T = 0; lastFeedT = 0; $('feed').innerHTML = ''; cam.lastSeg = -1;
-      $('time').max = match.frames.at(-1).t;
-      $('focus').innerHTML = match.units.map(u => `<option value="${u.index}">${nations[teamIdx(u.team)].name} · ${u.name}</option>`).join('');
-      $('loading').style.display = 'none'; window.__battleReady = true;
-    }, 30);
+  async function run(pair=activePair) {
+    if(busy||!pair)return false;
+    const seed=Number($('seed').value),swap=$('swap').checked;
+    if(!Number.isInteger(seed)||seed<0||seed>4294967295||$('seed').value===''){alert('시드는 0~4294967295 사이의 정수여야 해');return false;}
+    busy=true;window.__battleReady=false;$('rerun').disabled=true;$('league-open').disabled=true;
+    $('loading').textContent='경기 준비 중…';$('loading').style.display='grid';
+    const previous={match,nations,activePair,T,playing};
+    await new Promise(resolve=>setTimeout(resolve,30));
+    try {
+      const selectedNations=pair.map(e=>e.nation);
+      const next=simulateBattle(selectedNations,{seed,swap});
+      nations=selectedNations;match=next;
+      buildShips();buildClouds();
+      activePair=pair;T=0;lastFeedT=0;playing=true;$('play').textContent='⏸';$('feed').replaceChildren();
+      for(const el of labelEls.values())el.remove();labelEls.clear();
+      cam.lastSeg=-1;cam.focus=0;cam.cut=true;cam.fly=null;
+      $('time').max=match.frames.at(-1).t;$('time').value=0;
+      $('focus').replaceChildren(...match.units.map(u=>{const option=document.createElement('option');option.value=String(u.index);option.textContent=nations[teamIdx(u.team)].name+' · '+u.name;return option;}));
+      window.__match=match;window.__battleReady=true;return true;
+    } catch(error) {
+      console.error('League start failed:',error);
+      ({match,nations,activePair,T,playing}=previous);
+      if(match){try{buildShips();buildClouds();window.__battleReady=true;}catch{match=null;window.__match=null;}}
+      alert('경기 시작 실패: '+error.message);return false;
+    } finally {busy=false;$('rerun').disabled=false;$('league-open').disabled=false;$('loading').style.display='none';}
   }
+  const league=createLeague({defaults,expand:expandedSpectatorRoster,parseNation,
+    admit:n=>{validateNation(n);for(const h of n.hulls)checkSizeClass(h);},
+    start:run,report:()=>match&&activePair?{schema:'sky-feedback/1',participants:activePair.map(e=>({key:e.key,nation_id:e.nation.id,nation_name:e.nation.name,agent:e.agent,profile:e.profile,challenge:e.challenge,source:e.source,nation_sha256:e.nation_sha256??null})),seed:match.seed,swap:match.swap,ruleset:match.ruleset,verdict:match.verdict}:null});
+  activePair=league.initial;
   $('seed').value = params.get('seed') ?? 1729; $('swap').checked = params.get('swap') === '1';
   $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '⏸' : '▶'; };
   $('speed').onchange = e => { speed = Number(e.target.value); };
@@ -536,7 +559,7 @@ void main(){
   $('next').onclick = () => { const e = match.events.find(x => x.t > T + 0.5 && /destroyed|weapon disabled|collision|damage 50%|damage 25%/.test(x.type)); if (e) { T = Math.max(0, e.t - 3); cam.cut = true; } };
   $('cam').onchange = e => { cam.mode = e.target.value; cam.cut = true; };
   $('focus').onchange = e => { cam.focus = Number(e.target.value); if (cam.mode === 'director') { cam.mode = 'chase'; $('cam').value = 'chase'; } cam.cut = true; };
-  $('rerun').onclick = run;
+  $('rerun').onclick = () => run();
   // orbit controls (mouse + touch): dragging switches to free orbit around the current focus
   let drag = null, pinch = null;
   canvas.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY}; canvas.setPointerCapture(e.pointerId); });
@@ -549,7 +572,7 @@ void main(){
   let prev = performance.now();
   function loop(now) {
     const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
-    if (match) {
+    if (match && !busy) {
       if (playing) T = Math.min(match.frames.at(-1).t, T + dt * speed);
       updateCamera(T, dt); draw(T, now / 1000); if (!minimalUI) hud(T); else lastFeedT = T;
     }
