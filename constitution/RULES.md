@@ -76,3 +76,7 @@ The default 3D viewer now uses optional arcade modules in the existing virtual s
 
 ## SPORT-PACE 1 — optional neutral course pacing
 The noncombat checkpoint race viewer uses a versioned scalar pace update instead of instant pause stops. Course progress follows the mean of the prior and next abstract pace. Normal acceleration and slowing are bounded per sporting tick; safety, service, retirement and terminal states retain exact stops. This is a fictional one-dimensional scoring model, not aerodynamic simulation. The existing API defaults and all SKY-BAT rules remain unchanged. The race viewer can select previous pacing with ?pace=legacy. The new rules are provisional and apply equally to both legs.
+
+
+## SKY-ARCADE-MOTION 1 — fictional command response
+The common game simulator optionally eases changes to its existing abstract heading and attitude state before recording the next position. It is a game-state response, not a lift, thrust, inertia, or real aircraft engineering model. It adds no physical part, weapon, vulnerability, damage or tactical inputs. Existing API callers retain the previous default; the normal 3D and lightweight game viewers select the new model. The frozen 3D legacy view remains unchanged unless explicitly opened with motion=arcade; motion=legacy selects previous motion behavior. Replays and scene receipts identify the active motion model.
