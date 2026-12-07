@@ -49,7 +49,7 @@ export function stepDeliveryMission(missions,flags,{t,dt,timeout=false,onEvent=(
     if(previous!==m.status)onEvent(m.status,f);
   }
   const complete=missions.filter(m=>m.status==='complete');
-  if(complete.length===2)return {winner:null,reason:'delivery simultaneous',t:deliveryRound(t)};
+  if(complete.length===2)return {winner:null,reason:'delivery both complete',t:deliveryRound(t)};
   // A first finish does not deny the other entrant its common contest window.
   if(complete.length===1&&(timeout||missions.some(m=>m.status==='lost')))return {winner:complete[0].team,reason:'delivery complete',t:deliveryRound(t)};
   if(missions.every(m=>m.status==='lost'))return {winner:null,reason:'delivery unavailable',t:deliveryRound(t)};
