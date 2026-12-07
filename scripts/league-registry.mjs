@@ -2,10 +2,9 @@
 import {readdir,lstat,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {leagueReadZip} from '../spectator/league.mjs';
-import {parseNation,validateNation} from '../sdk/validate.mjs';
-import {checkSizeClass} from '../engine/battle.mjs';
 
-export async function collectLeague(directory,{parse=parseNation,admit=n=>{validateNation(n);for(const h of n.hulls)checkSizeClass(h);}}={}){
+export async function collectLeague(directory,{parse,admit}){
+  if(typeof parse!=='function'||typeof admit!=='function')throw Error('registry admission callbacks required');
   const entries=[],rejected=[],seen=new Set();
   let names;
   try{names=(await readdir(directory)).filter(n=>/\.zip$/i.test(n)).sort();}catch(e){if(e.code!=='ENOENT')throw e;names=[];}
