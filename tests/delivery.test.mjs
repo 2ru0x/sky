@@ -12,6 +12,7 @@ assert.ok(match.frames.every(f=>f.delivery.length===2));
 assert.equal(match.verdict.reason,'delivery complete');
 assert.ok(match.delivery.final.some(x=>x.status==='complete'&&x.received===x.required));
 assert.ok(match.delivery.stations[0].grade<match.delivery.stations[1].grade);
+assert.ok(match.delivery.final[0].required>match.delivery.final[1].required);
 assert.deepEqual(match,simulateBattle(pair,{seed:1729,delivery:true}));
 assert.equal(simulateBattle(pair,{seed:1729,minutes:1}).delivery,undefined);
 assert.equal(deliveryGrade([100,20,20]),deliveryGrade([200,40,40]));
@@ -20,11 +21,11 @@ const flags=()=>[{team:'a',hv:{semi:[100,20,20]},s:{pos:[-6000,0,1600]},alive:tr
  const f=flags(),m=newDeliveryMission(f);f[0].alive=false;
  assert.equal(stepDeliveryMission(m,f,{t:1,dt:1}),null);
  f[1].s.pos=m[1].station.slice();
- assert.equal(stepDeliveryMission(m,f,{t:20,dt:20}).winner,'b');
+ assert.equal(stepDeliveryMission(m,f,{t:30,dt:30}).winner,'b');
 }
 {
  const f=flags(),m=newDeliveryMission(f);f[0].s.pos=m[0].station.slice();f[1].s.pos=m[1].station.slice();
- assert.equal(stepDeliveryMission(m,f,{t:20,dt:20}).reason,'delivery simultaneous');
+ assert.equal(stepDeliveryMission(m,f,{t:30,dt:30}).reason,'delivery simultaneous');
 }
 {
  const f=flags(),m=newDeliveryMission(f);
