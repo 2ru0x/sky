@@ -1,4 +1,4 @@
-import {replayDisplayEvents,replayRecentEvents,replayMissionDisplay,replayVisualReceipt} from './replay-display.mjs';
+import {replayDisplayEvents,replayRecentEvents,replayMissionDisplay,replayVisualReceipt,replayModuleBindings,replayModuleTint} from './replay-display.mjs';
 import {cosmeticPoseState,visualPartFrames,visualDynamicParts} from './visual-pose.mjs';
 import {buildCoastMesh,coastHeight} from './coast.mjs';
 // SKY-BAT real-time 3D spectator. Presentation only: everything drawn here is derived from the
@@ -212,7 +212,7 @@ void main(){
       const pulse=m?.service?(m.status==='complete'?.7:m.status==='transferring'?.35+.15*Math.sin(T*2):0):m?.status==='transferring'?Math.pow(Math.max(0,Math.cos(phase*2.2)),8)*.75:m?.status==='complete'?Math.max(0,1-(T-m.completedAt)/3):0;
       gl.uniform2fv(coastP.u.center,[item.entry.station[0],-item.entry.station[1]]);
       gl.uniform1f(coastP.u.pulse,pulse);
-      gl.uniform3fv(coastP.u.cueColor,m?.service?(m.status==='complete'?[.28,.85,.53]:[.25,.63,.9]):[1,.4,.09]);
+      gl.uniform3fv(coastP.u.cueColor,m?.service?(m.status==='complete'?[.28,.85,.53]:m.service.tasks.some(t=>t.module?.state==='offline')?[.35,.37,.39]:[.25,.63,.9]):[1,.4,.09]);
       gl.bindBuffer(gl.ARRAY_BUFFER,item.buf);disableAll();bindAttr(coastP,'pos',3,24,0);bindAttr(coastP,'nrm',3,24,12);gl.drawArrays(gl.TRIANGLES,0,item.count);
     }
     window.__coastAudit={meshes:coastBuffers.length,triangles:coastBuffers.reduce((a,b)=>a+b.count/3,0)};
@@ -257,11 +257,13 @@ void main(){
       const groups = [];
       // Keep static batches; articulated descendants retain authored local geometry.
       const byMat=new Map(),dynamic=visualDynamicParts(vis),rest=poseVisual(vis,{phase:'course'});
-      for(const p of rest){if(dynamic.has(p.id))continue;const L=byMat.get(p.material)??[];for(const t of p.triangles)L.push(t.map(i=>p.vertices[i]));byMat.set(p.material,L);}
+      const moduleBindings=match.delivery?.rules.id==='SKY-SERVICE 1.1'&&u.role==='flagship'?replayModuleBindings(vis):new Map();
+      const isolated=new Set([...dynamic,...moduleBindings.keys()]);
+      for(const p of rest){if(isolated.has(p.id))continue;const L=byMat.get(p.material)??[];for(const t of p.triangles)L.push(t.map(i=>p.vertices[i]));byMat.set(p.material,L);}
       for(const [mat,tris] of byMat)groups.push({mat,part:null,buf:upload(faceArrays(tris))});
-      for(const p of vis.parts)if(dynamic.has(p.id))groups.push({mat:p.material,part:p.id,buf:upload(faceArrays(p.triangles.map(t=>t.map(i=>p.vertices[i]))))});
+      for(const p of vis.parts)if(isolated.has(p.id))groups.push({mat:p.material,part:p.id,buf:upload(faceArrays(p.triangles.map(t=>t.map(i=>p.vertices[i]))))});
       const hb = toHullFrameMatrix(fw, sc);
-      return {u, hull, groups, hb, dynamic, radius: Math.max(...u.hit.semi), texScale: 0.42 / sc};
+      return {u, hull, groups, hb, dynamic, isolated, moduleBindings, radius: Math.max(...u.hit.semi), texScale: 0.42 / sc};
     });
   }
   function toHullFrameMatrix(fw, sc) {   // 3x3 applying toHullFrame() then scale
@@ -482,13 +484,14 @@ void main(){
       const i = s.u.index, h = fxWreck(match, i, T, f.hulls[i]), td = fx.deaths.get(i);
       if (!h.alive && h.p[2] <= 0.5) continue;
       uploadLights(shipP,h.p);
-      const Rw = m3(W2G, attitude(h)), model = M4.from3(m3(Rw, s.hb), gl3(h.p)), pose=cosmeticPoseState(f.hulls[i],T,aimState(s.u,f.hulls[i]).aim), frames=s.dynamic.size?visualPartFrames(s.hull.visual,pose):null;
+      const Rw = m3(W2G, attitude(h)), model = M4.from3(m3(Rw, s.hb), gl3(h.p)), pose=cosmeticPoseState(f.hulls[i],T,aimState(s.u,f.hulls[i]).aim), frames=s.isolated.size?visualPartFrames(s.hull.visual,pose):null;
+      const moduleMission=s.moduleBindings.size?replayMissionDisplay(f.delivery?.find(m=>m.team===s.u.team)):null;
       gl.uniform1f(shipP.u.damage, h.alive ? clamp(1 - h.hp / s.u.hpMax, 0, 1) * 0.9 : 1); gl.uniform1f(shipP.u.alpha, 1); gl.uniform1f(shipP.u.flash, 0); gl.uniform1f(shipP.u.texScale, s.texScale);
       for (const g of s.groups) {
         let M = model;
         if(g.part){const J=frames.get(g.part);M=M4.mul(model,M4.from3(J.R,J.t));}
         const fin = SURFACES[g.mat] ?? SURFACES.body;
-        gl.uniformMatrix4fv(shipP.u.model, false, M); gl.uniform3fv(shipP.u.base, fin.base); for (const k of ['rough', 'metal', 'wear', 'detail', 'skin']) gl.uniform1f(shipP.u[k], fin[k]);
+        gl.uniformMatrix4fv(shipP.u.model, false, M); gl.uniform3fv(shipP.u.base,replayModuleTint(fin.base,moduleMission?.tasks.find(task=>task.id===s.moduleBindings.get(g.part))?.module,T)); for (const k of ['rough', 'metal', 'wear', 'detail', 'skin']) gl.uniform1f(shipP.u[k], fin[k]);
         gl.bindBuffer(gl.ARRAY_BUFFER, g.buf.b); disableAll(); bindAttr(shipP, 'pos', 3, 24, 0); bindAttr(shipP, 'nrm', 3, 24, 12); gl.drawArrays(gl.TRIANGLES, 0, g.buf.n);
       }
       labels.push({s, h});
@@ -596,7 +599,7 @@ void main(){
     await new Promise(resolve=>setTimeout(resolve,30));
     try {
       const selectedNations=pair.map(e=>e.nation);
-      const next=simulateBattle(selectedNations,{seed,swap,delivery:params.get('mode')!=='legacy',serviceProtocol:params.get('mode')!=='legacy'&&params.get('mode')!=='delivery'});
+      const next=simulateBattle(selectedNations,{seed,swap,delivery:params.get('mode')!=='legacy',serviceProtocol:params.get('mode')!=='legacy'&&params.get('mode')!=='delivery',arcadeModules:!['legacy','delivery','service'].includes(params.get('mode'))});
       nations=selectedNations;match=next;
       buildShips();buildClouds();buildCoasts();
       activePair=pair;displayEvents=replayDisplayEvents(match);drawSamples=[];lastVisualReceipt=null;pendingCapture=false;feedKey='';T=0;lastFeedT=0;playing=true;$('play').textContent='⏸';$('feed').replaceChildren();
