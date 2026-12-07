@@ -548,7 +548,8 @@ void main(){
       alert('경기 시작 실패: '+error.message);return false;
     } finally {busy=false;$('rerun').disabled=false;$('league-open').disabled=false;$('loading').style.display='none';}
   }
-  const league=createLeague({defaults,expand:expandedSpectatorRoster,parseNation,
+  const registry=typeof LEAGUE_REGISTRY!=='undefined'?LEAGUE_REGISTRY:await (async()=>{try{const r=await fetch('../dist/league-registry.json');return r.ok?await r.json():{entries:[],rejected:[]};}catch{return {entries:[],rejected:[]};}})();
+  const league=await createLeague({defaults,expand:expandedSpectatorRoster,parseNation,registry,
     admit:n=>{validateNation(n);for(const h of n.hulls)checkSizeClass(h);},
     start:run,report:()=>match&&activePair?{schema:'sky-feedback/1',participants:activePair.map(e=>({key:e.key,nation_id:e.nation.id,nation_name:e.nation.name,agent:e.agent,profile:e.profile,challenge:e.challenge,source:e.source,nation_sha256:e.nation_sha256??null})),seed:match.seed,swap:match.swap,ruleset:match.ruleset,verdict:match.verdict}:null});
   activePair=league.initial;
