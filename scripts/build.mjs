@@ -1,6 +1,7 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {collectLeague} from './league-registry.mjs';
+import {collectArtReviews} from './art-review.mjs';
 import {parseNation,validateNation} from '../sdk/validate.mjs';
 import {checkSizeClass} from '../engine/battle.mjs';
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
@@ -16,7 +17,14 @@ const battlePage=p=>read('spectator/battle.html').then(h=>h.replace('<script typ
 await writeFile(new URL('../dist/battle-lite.html',import.meta.url),await battlePage(pair));
 // SKY-BAT 3D spectator (WebGL, replay-driven): the default match view.
 const leagueRegistry=await collectLeague(fileURLToPath(new URL('../submissions/inbox/',import.meta.url)),{parse:parseNation,admit:n=>{validateNation(n);for(const h of n.hulls)checkSizeClass(h);}});
+const artRegistry=await collectArtReviews(leagueRegistry,fileURLToPath(new URL('../submissions/',import.meta.url)));
+for(const item of leagueRegistry.entries)item.artReview=artRegistry.reviews.find(r=>r.key===item.key)?.status;
 await writeFile(new URL('../dist/league-registry.json',import.meta.url),JSON.stringify(leagueRegistry));
+await writeFile(new URL('../dist/art-review.json',import.meta.url),JSON.stringify(artRegistry,null,2));
+const artData={...artRegistry,entries:leagueRegistry.entries.map(e=>({key:e.key,nation_sha256:e.nation_sha256,agent:e.agent,nation:{id:e.nation.id,name:e.nation.name,hulls:e.nation.hulls.map(h=>({id:h.id,name:h.name,role:h.role,scale:h.scale,forward:h.forward,visual:h.visual}))}}))};
+const artPaths=['sdk/visual.mjs','sdk/art-review.mjs','spectator/atmosphere.mjs','spectator/surface.mjs','spectator/render.mjs','spectator/art-review-ui.mjs'];
+const artCode=(await Promise.all(artPaths.map(read))).map(s=>s.replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'')).join('\n');
+await writeFile(new URL('../dist/review.html',import.meta.url),(await read('spectator/art-review.html')).replace('<script type="module" src="./art-review-ui.mjs"></script>',()=>'<script>const ART_REVIEW_DATA='+JSON.stringify(artData).replace(/</g,'\\u003c')+';\n'+artCode.replace(/<\/script/gi,'<\\/script')+'</script>'));
 console.log('Open League registry: '+leagueRegistry.entries.length+' accepted, '+leagueRegistry.rejected.length+' rejected');
 for(const item of leagueRegistry.rejected) console.warn(JSON.stringify(item));
 const b3Paths=['engine/arms.mjs','engine/catalog.mjs','sdk/visual.mjs','engine/policy.mjs','engine/exhibition.mjs','sdk/validate.mjs','engine/delivery.mjs','engine/battle.mjs','spectator/atmosphere.mjs','spectator/surface.mjs','spectator/effects.mjs','spectator/roster.mjs','spectator/league.mjs','spectator/coast.mjs','spectator/battle3d.mjs'];
